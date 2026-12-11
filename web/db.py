@@ -30,6 +30,7 @@ PG_PORT = int(os.environ.get("SHADOW_PG_PORT", "5433"))
 _local = threading.local()
 _dsn = None
 _lock = threading.Lock()
+_started_here = False
 
 SCHEMA = """
 PRAGMA_MARKER_REMOVE;
@@ -300,8 +301,10 @@ def _start_embedded() -> str:
         _write_dsn(_local_dsn())
         return _local_dsn()
 
+    global _started_here
     _pg_ctl("-D", str(PGDATA_DIR), "-l", str(PGLOG),
             "-o", f'-p {PG_PORT} -h 127.0.0.1', "-w", "-t", "60", "start", capture=False)
+    _started_here = True
 
     dsn_str = _local_dsn()
     if not _can_connect(dsn_str):
@@ -321,6 +324,8 @@ def _write_dsn(value: str) -> None:
 
 def stop_embedded() -> None:
     """Корректно остановить кластер (вызывается при выходе сервера)."""
+    if not _started_here:
+        return
     try:
         if (PGDATA_DIR / "postmaster.pid").exists():
             _pg_ctl("-D", str(PGDATA_DIR), "-m", "fast", "-w", "-t", "30", "stop")
