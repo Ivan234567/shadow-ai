@@ -1,4 +1,4 @@
-﻿# Copyright (c) Shadow AI project.
+# Copyright (c) Shadow AI project.
 #
 # Расписание запусков: daily / hourly / weekly (без полного cron — проще и предсказуемее).
 # Тик раз в 30 секунд: если next_run_at наступил — задача ставится в очередь.

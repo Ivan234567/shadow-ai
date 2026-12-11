@@ -83,12 +83,9 @@ def tail(path: Path, limit: int = 12000) -> str:
 
 
 def load_config() -> dict:
-    try:
-        import yaml
+    import config as app_config
 
-        return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
-    except Exception:
-        return {}
+    return app_config.load_raw()
 
 
 def session_dir(session_id: str) -> Path:

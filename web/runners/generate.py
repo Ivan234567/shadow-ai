@@ -24,7 +24,9 @@ def main() -> int:
     goal = sys.argv[2].strip() if len(sys.argv) > 2 else ""
     workspace_id = sys.argv[3] if len(sys.argv) > 3 else ""
 
-    config = yaml.safe_load((VENDOR_DIR / "configs" / "config.yaml").read_text(encoding="utf-8"))
+    import config as app_config
+
+    config = app_config.load_raw()
     config["data_paths"] = {
         "event_path": str(session_dir / "events.jsonl"),
         "instruction_path": str(session_dir / "instructions.jsonl"),

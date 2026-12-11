@@ -54,7 +54,9 @@ def main() -> int:
     if not goal:
         goal = "Follow the provided playbook and complete the demonstrated task."
 
-    config = yaml.safe_load((VENDOR_DIR / "configs" / "config.yaml").read_text(encoding="utf-8"))
+    import config as app_config
+
+    config = app_config.load_raw()
     config.setdefault("data_paths", {})["playbook_path"] = str(playbook_path)
 
     runs_mod = db = None
