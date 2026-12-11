@@ -1,0 +1,31 @@
+# окружение
+.venv/
+**/__pycache__/
+*.pyc
+
+# данные (личные: скриншоты, playbook, логи)
+data/
+vendor/record-and-run/data/
+vendor/record-and-run/working_dir/
+vendor/record-and-run/recording/
+
+# база и dev-письма
+web/data/
+.pgdata/
+
+# секреты
+vendor/record-and-run/configs/config.yaml
+.env
+*.env
+
+# артефакты проверок
+_check_llm/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# временные логи задач
+web/jobs/

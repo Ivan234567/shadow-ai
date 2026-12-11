@@ -1,0 +1,53 @@
+# Data and session files
+data/*
+*.egg-info*
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code
+.claude/
+CLAUDE.md
+
+# Images and media
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.mp4
+*.avi
+
+# Allow assets (demo videos, images for README)
+!assets/**
+
+# Runtime directories
+working_dir/
+remote/
+recording/
+
+# Logs
+*.log
+*.done
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Config (contains credentials)
+configs/config.yaml
+
+# Environment
+.env
+*.env
+
+# Virtual environments
+venv/
+env/
+ENV/

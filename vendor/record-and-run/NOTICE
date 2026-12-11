@@ -1,0 +1,74 @@
+Record-and-Run
+
+Copyright (c) Microsoft Corporation.
+Licensed under the MIT License.
+
+This product includes software developed by third parties. The following
+third-party open source components are used by this project. Each component
+is licensed under its own terms, available from the project's home page.
+
+-------------------------------------------------------------------------------
+Runtime dependencies
+-------------------------------------------------------------------------------
+
+LiteLLM
+  Home: https://github.com/BerriAI/litellm
+  License: MIT
+
+OpenAI Python Library
+  Home: https://github.com/openai/openai-python
+  License: Apache License 2.0
+
+Azure Identity (azure-identity)
+  Home: https://github.com/Azure/azure-sdk-for-python
+  License: MIT
+
+pynput
+  Home: https://github.com/moses-palmer/pynput
+  License: LGPL-3.0
+
+PyAutoGUI
+  Home: https://github.com/asweigart/pyautogui
+  License: BSD-3-Clause
+
+mss
+  Home: https://github.com/BoboTiG/python-mss
+  License: MIT
+
+Pillow
+  Home: https://github.com/python-pillow/Pillow
+  License: HPND (Historical Permission Notice and Disclaimer)
+
+OpenCV (opencv-python)
+  Home: https://github.com/opencv/opencv-python
+  License: Apache License 2.0
+
+NumPy
+  Home: https://github.com/numpy/numpy
+  License: BSD-3-Clause
+
+Matplotlib
+  Home: https://github.com/matplotlib/matplotlib
+  License: Matplotlib License (BSD-style, PSF-derived)
+
+tqdm
+  Home: https://github.com/tqdm/tqdm
+  License: MIT and MPL-2.0
+
+PyYAML
+  Home: https://github.com/yaml/pyyaml
+  License: MIT
+
+Click
+  Home: https://github.com/pallets/click
+  License: BSD-3-Clause
+
+Rich
+  Home: https://github.com/Textualize/rich
+  License: MIT
+
+-------------------------------------------------------------------------------
+
+Each license can be reviewed at the respective project's repository. Where a
+component requires its full license text or notices to be redistributed, those
+texts are included with the corresponding installed package.

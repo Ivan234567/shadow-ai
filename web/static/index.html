@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow AI</title>
+<style>
+  :root{
+    --bg:#000000; --panel:#0b0b0b; --panel-2:#111111; --line:#262626;
+    --text:#f5f5f5; --muted:#a3a3a3; --dim:#6b6b6b;
+    --accent:#ffffff; --accent-2:#ffffff; --ok:#d4d4d4; --warn:#8a8a8a; --err:#ff8b8b;
+    --radius:8px; --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input,textarea{font:inherit;color:inherit}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2a2a33;border-radius:6px;border:2px solid var(--bg)}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  .app{display:flex;height:100vh;overflow:hidden}
+
+  /* ---------------- sidebar ---------------- */
+  .sidebar{
+    width:236px;flex:0 0 236px;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;padding:14px 10px;
+  }
+  .brand{display:flex;align-items:center;gap:9px;padding:4px 8px 16px}
+  .brand-mark{
+    width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#ffffff,#bdbdbd);color:#fff;font-weight:700;font-size:13px;
+  }
+  .brand-name{font-weight:600;letter-spacing:.2px}
+  .brand-sub{color:var(--dim);font-size:11px;margin-top:1px}
+  .nav{display:flex;flex-direction:column;gap:2px}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:6px;
+    color:var(--muted);font-size:13px;text-align:left;width:100%;
+  }
+  .nav-item:hover{background:#1d1d24;color:var(--text)}
+  .nav-item.active{background:#23232c;color:var(--text)}
+  .nav-item .ico{width:16px;text-align:center;opacity:.85}
+  .nav-sep{height:1px;background:var(--line);margin:12px 6px}
+  .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+  .pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:0 0 7px}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+  .dot.pulse{animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* ---------------- main ---------------- */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+  .topbar{
+    height:56px;flex:0 0 56px;display:flex;align-items:center;gap:12px;
+    padding:0 20px;border-bottom:1px solid var(--line);background:rgba(11,11,14,.85);backdrop-filter:blur(6px);
+  }
+  .topbar h1{font-size:15px;font-weight:600;margin:0}
+  .crumb{color:var(--dim);font-size:13px}
+  .spacer{flex:1}
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:6px;
+    background:#141414;border:1px solid var(--line);font-size:13px;color:var(--text);
+    transition:background .12s,border-color .12s;
+  }
+  .btn:hover{background:#1c1c1c;border-color:#3a3a3a}
+  .btn.primary{background:#ffffff;border-color:#ffffff;color:#000000;font-weight:500}
+  .btn.primary:hover{background:#e5e5e5;border-color:#e5e5e5}
+  .btn.ghost{background:transparent}
+  .btn.danger{color:#ffb4b4;border-color:#3a2225}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.sm{padding:5px 9px;font-size:12px}
+
+  .content{flex:1;overflow:auto;padding:18px 20px 40px}
+
+  /* ---------------- sessions table ---------------- */
+  .table-head,.row{
+    display:grid;grid-template-columns:18px minmax(240px,1fr) 70px 78px 60px 150px 140px 18px;
+    align-items:center;gap:12px;padding:0 12px;
+  }
+  .table-head{
+    height:32px;color:var(--dim);font-size:11px;letter-spacing:.4px;text-transform:uppercase;
+    border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2;
+  }
+  .row{
+    height:46px;border-bottom:1px solid #1d1d24;border-radius:6px;cursor:pointer;font-size:13px;
+  }
+  .row:hover{background:#15151b}
+  .row.sel{background:#1b1b23;box-shadow:inset 0 0 0 1px #2c2c38}
+  .row .name{display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .muted{color:var(--muted)}
+  .row .mono{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;
+    font-size:11px;border:1px solid var(--line);color:var(--muted);background:#1a1a21;white-space:nowrap;
+  }
+  .badge.ok{color:#e5e5e5;border-color:#3a3a3a;background:#161616}
+  .badge.run{color:#e5e5e5;border-color:#3a3a3a;background:#141414}
+  .badge.empty{color:var(--dim)}
+  .chev{color:var(--dim);font-size:16px}
+
+  .empty{
+    border:1px dashed var(--line);border-radius:10px;padding:44px 20px;text-align:center;color:var(--muted);
+  }
+  .empty h3{color:var(--text);margin:0 0 6px;font-size:15px}
+  .empty p{margin:0 0 16px;font-size:13px}
+
+  /* ---------------- drawer ---------------- */
+  .drawer{
+    position:absolute;top:56px;right:0;bottom:0;width:min(620px,58vw);
+    background:var(--panel);border-left:1px solid var(--line);
+    display:flex;flex-direction:column;transform:translateX(102%);transition:transform .18s ease;
+    box-shadow:-24px 0 48px rgba(0,0,0,.45);z-index:5;
+  }
+  .drawer.open{transform:none}
+  .drawer-head{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .drawer-title{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:2px}
+  .drawer-sub{color:var(--muted);font-size:12px}
+  .drawer-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+  /* ---------------- guided flow ---------------- */
+  .guide{display:none;margin-top:12px;border:1px solid #2a2a2a;border-radius:9px;
+    background:#0e0e0e;padding:11px 12px}
+  .guide.show{display:block}
+  .g-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+  .g-step{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);
+    border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:#10111a}
+  .g-step.done{color:#e5e5e5;border-color:#3a3a3a;background:#161616}
+  .g-step.now{color:#ffffff;border-color:#4a4a4a;background:#1a1a1a}
+  .g-step .n{opacity:.75}
+  .g-sep{color:#3a3a48;font-size:11px}
+  .g-title{font-size:12.5px;color:#e5e5e5;margin-bottom:9px;line-height:1.45}
+  .g-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .g-input{width:64px;background:#0f0f0f;border:1px solid #333333;border-radius:6px;
+    padding:6px 8px;font-size:12.5px;text-align:center}
+
+  .tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);background:#131319}
+  .tab{padding:9px 10px;font-size:12.5px;color:var(--muted);border-bottom:2px solid transparent}
+  .tab.active{color:var(--text);border-bottom-color:var(--accent)}
+  .tab-body{flex:1;overflow:auto;padding:14px 16px 28px}
+  .pre{
+    font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+    background:#0f0f0f;border:1px solid var(--line);border-radius:8px;padding:12px;color:#cfd0d8;
+  }
+  .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:12.5px;margin-bottom:14px}
+  .kv .k{color:var(--dim)}
+  .thin{height:1px;background:var(--line);margin:14px 0}
+  .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .shot{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#000;position:relative}
+  .shot img{display:block;width:100%;height:auto}
+  .shot span{position:absolute;left:0;right:0;bottom:0;font-size:10px;padding:2px 5px;background:rgba(0,0,0,.65);font-family:var(--mono);color:#bbb}
+  .ev{border-bottom:1px solid #1d1d24;padding:8px 0;font-size:12.5px}
+  .ev .t{color:var(--dim);font-family:var(--mono);font-size:11px}
+  .ev .a{color:var(--accent-2)}
+  .runs .run{
+    display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border:1px solid var(--line);
+    border-radius:8px;margin-bottom:8px;font-size:12.5px;background:#131319;cursor:pointer
+  }
+  .runs .run:hover{border-color:#34343f}
+
+  /* ---------------- console ---------------- */
+  .console{
+    position:fixed;right:18px;bottom:18px;width:min(680px,52vw);max-height:46vh;
+    background:#0f0f14;border:1px solid #2c2c38;border-radius:10px;display:none;flex-direction:column;
+    box-shadow:0 18px 48px rgba(0,0,0,.6);z-index:40;overflow:hidden;
+  }
+  .console.show{display:flex}
+  .console-head{
+    display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);
+    background:#15151c;font-size:12.5px;
+  }
+  .console-head .title{font-weight:600}
+  .console pre{
+    margin:0;padding:10px 12px;overflow:auto;font-family:var(--mono);font-size:11.5px;line-height:1.5;
+    color:#c6c8d2;white-space:pre-wrap;flex:1;
+  }
+
+  /* ---------------- modal ---------------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(5,5,8,.66);display:none;align-items:center;justify-content:center;z-index:60;
+    backdrop-filter:blur(2px);
+  }
+  .overlay.show{display:flex}
+  .modal{
+    width:min(520px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 30px 70px rgba(0,0,0,.6);overflow:hidden;
+  }
+  .modal-head{padding:16px 18px 0;font-weight:600}
+  .modal-body{padding:14px 18px}
+  .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px 16px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:12px;color:var(--muted)}
+  .input,textarea.input{
+    background:#0f0f0f;border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:13px;
+    outline:none;width:100%;
+  }
+  .input:focus{border-color:var(--accent)}
+  textarea.input{resize:vertical;min-height:74px;line-height:1.5}
+  .hint{font-size:11.5px;color:var(--dim)}
+
+  /* countdown */
+  .countdown{
+    position:fixed;inset:0;background:rgba(5,5,8,.9);display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;z-index:70;
+  }
+  .countdown.show{display:flex}
+  .countdown .num{font-size:96px;font-weight:200;letter-spacing:-4px;color:#fff}
+  .countdown .lbl{color:var(--muted);font-size:14px}
+
+  /* recording banner */
+  .recbar{
+    position:fixed;left:50%;transform:translateX(-50%);top:14px;display:none;align-items:center;gap:12px;
+    background:#221316;border:1px solid #4a2228;padding:9px 14px;border-radius:999px;z-index:50;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .recbar.show{display:flex}
+  .recbar .lbl{font-size:13px}
+  .recbar .t{font-family:var(--mono);color:#ffb4b8}
+
+  /* toast */
+  .toasts{position:fixed;right:18px;top:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
+  .toast{
+    background:#1b1b22;border:1px solid var(--line);border-left:3px solid var(--accent);
+    padding:10px 14px;border-radius:8px;font-size:13px;max-width:420px;box-shadow:0 12px 30px rgba(0,0,0,.5);
+  }
+  .toast.err{border-left-color:var(--err)}
+  .toast.ok{border-left-color:var(--ok)}
+
+  /* ---------------- auth (Clerk-like, mono) ---------------- */
+  .auth{
+    position:fixed;inset:0;display:none;z-index:200;background:#000;
+    color-scheme:dark;
+  }
+  .auth.show{display:block}
+  .auth-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:100%}
+  .auth-main{
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    padding:28px 24px 18px;overflow:auto;
+  }
+  .auth-stack{display:flex;flex-direction:column;align-items:center;flex:0 0 auto;margin:auto 0;width:100%}
+  .auth-card{
+    width:min(400px,100%);background:#0a0a0a;border:1px solid #262626;border-radius:14px;
+    box-shadow:0 40px 90px rgba(0,0,0,.8);overflow:hidden;flex:0 0 auto;
+  }
+  .auth-head{padding:20px 26px 0;text-align:center}
+  .auth-logo{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:12px}
+  .brand-mark{
+    width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+    background:#fff;color:#000;font-weight:700;font-size:13px;flex:0 0 26px;
+  }
+  .auth-logo-text{font-size:19px;font-weight:600;letter-spacing:-.2px;color:#fff}
+  .auth-title{margin:0 0 4px;font-size:17px;font-weight:600;color:#fff;letter-spacing:-.1px}
+  .auth-subtitle{margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.45}
+
+  .auth-social{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .auth-social-btn{
+    height:34px;display:grid;place-items:center;border:1px solid #262626;border-radius:8px;
+    background:#0f0f0f;color:#d4d4d4;transition:background .12s,border-color .12s;cursor:pointer;
+  }
+  .auth-social-btn:hover:not(:disabled){background:#171717;border-color:#3a3a3a}
+  .auth-social-btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .auth-divider{display:flex;align-items:center;gap:12px;color:var(--dim);font-size:12px;margin-bottom:14px}
+  .auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:#242424}
+
+  .auth-form{padding:0 26px 4px;text-align:left}
+  .auth-form .field{margin-bottom:11px}
+  .auth-form .field label{display:block;font-size:12.5px;font-weight:500;color:#e5e5e5;margin-bottom:6px}
+  .input-wrap{position:relative}
+  .input-wrap .input{padding-right:38px}
+  .input-eye{
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;
+    display:grid;place-items:center;color:var(--dim);font-size:13px;border-radius:5px;
+  }
+  .input-eye:hover{color:#e5e5e5;background:#1a1a1a}
+
+  .auth-submit{width:100%;justify-content:center;height:38px;font-size:13.5px;gap:10px}
+  .chev-r{font-size:15px;opacity:.8;line-height:1}
+
+  .auth-hint-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px;min-height:16px}
+  .auth-err{color:#ffb4b4;font-size:12.5px;min-height:18px;margin:0 0 8px}
+  .link{color:#e5e5e5;font-size:12.5px;padding:0;text-decoration:underline;text-underline-offset:2px;text-decoration-color:#3a3a3a}
+  .link:hover{text-decoration-color:#e5e5e5}
+
+  .auth-switch{
+    border-top:1px solid #1f1f1f;background:#0d0d0d;padding:11px 26px;text-align:center;
+    font-size:12.5px;color:var(--muted);display:flex;gap:6px;justify-content:center;align-items:center;
+  }
+  .auth-secured{
+    border-top:1px solid #1a1a1a;padding:9px 26px;text-align:center;font-size:11px;color:var(--dim);
+    display:flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .auth-legal{
+    margin-top:10px;font-size:11px;color:var(--dim);text-align:center;max-width:340px;line-height:1.55;
+  }
+  .auth-legal a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+
+  .auth-aside{
+    border-left:1px solid #1a1a1a;background:
+      radial-gradient(600px 300px at 20% 0%, #141414 0%, #050505 70%);
+    display:flex;align-items:center;justify-content:center;padding:40px;
+  }
+  .auth-quote{max-width:440px}
+  .auth-quote-mark{font-size:56px;line-height:.6;color:#3a3a3a;margin-bottom:12px}
+  .auth-quote-text{font-size:21px;line-height:1.45;font-weight:500;color:#ededed;margin:0 0 22px;letter-spacing:-.2px}
+  .auth-quote-author{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+  .auth-avatar{width:32px;height:32px;border-radius:8px;background:#1a1a1a;border:1px solid #2a2a2a;
+    display:grid;place-items:center;font-size:13px;color:#e5e5e5}
+  .auth-quote-name{display:block;font-size:13px;color:#f0f0f0}
+  .auth-quote-role{display:block;font-size:11.5px;color:var(--dim)}
+  .auth-proof{border:1px solid #1f1f1f;border-radius:10px;background:#0a0a0a;padding:6px 14px}
+  .auth-proof-row{display:flex;align-items:center;gap:9px;padding:9px 0;font-size:12.5px;color:var(--muted)}
+  .auth-proof-row + .auth-proof-row{border-top:1px solid #171717}
+  .auth-proof-val{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:#cfcfcf}
+
+  @media (max-width:980px){
+    .auth-shell{grid-template-columns:1fr}
+    .auth-aside{display:none}
+  }
+
+  @media (max-height:720px){
+    .auth-head{padding-top:14px}
+    .auth-logo{margin-bottom:8px}
+    .auth-title{font-size:16px}
+    .auth-subtitle{margin-bottom:10px;font-size:12.5px}
+    .auth-social{margin-bottom:10px}
+    .auth-social-btn{height:32px}
+    .auth-divider{margin-bottom:10px}
+    .auth-form .field{margin-bottom:8px}
+    .auth-form .field label{margin-bottom:4px}
+    .auth-hint-row{margin:6px 0 10px}
+    .auth-switch{padding:8px 26px}
+    .auth-secured{padding:7px 26px}
+    .auth-legal{margin-top:6px}
+    .auth-main{padding:12px 24px 10px}
+  }
+
+  .modal.wide{width:min(880px,94vw)}
+  .pb-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:#0c0c0c;cursor:pointer}
+  .pb-row:hover{border-color:#3a3a3a;background:#121212}
+  .pb-row .nm{font-size:13px;color:#f0f0f0}
+  .pb-row .sub{font-size:11px;color:var(--dim);margin-top:2px}
+  .pb-row .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .ver-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;margin-bottom:6px;font-size:12px;background:#0d0d0d;cursor:pointer}
+  .ver-row.sel{border-color:#5a5a5a;background:#161616}
+  .ver-row .v{font-family:var(--mono);color:#e5e5e5}
+  .diff{font-family:var(--mono);font-size:11.5px;line-height:1.5;background:#0a0a0a;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:240px;overflow:auto;white-space:pre-wrap}
+  .diff .add{color:#b8e6c1}
+  .diff .del{color:#ffb4b4}
+  .sched-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;margin-bottom:6px;font-size:12px}
+  .param-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .param-row label{width:140px;font-size:12px;color:var(--muted)}
+  .param-row input{flex:1}
+  .run-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#0d0d0d;cursor:pointer}
+  .run-row:hover{border-color:#3a3a3a;background:#121212}
+  .run-row .st{width:8px;height:8px;border-radius:50%;background:#5a5a5a;flex:0 0 8px}
+  .run-row .st.done{background:#e5e5e5}
+  .run-row .st.failed{background:#ff8b8b}
+  .run-row .st.stopped{background:#8a8a8a}
+  .run-row .st.limit{background:#bdbdbd}
+  .run-row .st.running{background:#fff;animation:pulse 1.4s infinite}
+  .run-row .meta{margin-left:auto;color:var(--dim);font-size:11.5px;font-family:var(--mono);white-space:nowrap}
+  .run-head{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;margin-bottom:14px}
+  .run-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+  .run-stat{border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#0d0d0d}
+  .run-stat .k{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+  .run-stat .v{font-size:15px;margin-top:3px;font-family:var(--mono)}
+  .step{border:1px solid var(--line);border-radius:9px;margin-bottom:10px;overflow:hidden;background:#0c0c0c}
+  .step-head{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#111;border-bottom:1px solid #1c1c1c;font-size:12.5px}
+  .step-head .n{font-family:var(--mono);color:var(--dim);font-size:11.5px}
+  .step-body{padding:10px 11px;font-size:12.5px;color:#cfcfcf;line-height:1.5}
+  .step-body .lbl{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.4px;margin:8px 0 3px}
+  .step-shots{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 11px 11px}
+  .step-shots figure{margin:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#000}
+  .step-shots img{display:block;width:100%;height:auto}
+  .step-shots figcaption{font-size:10.5px;color:var(--dim);padding:3px 6px;border-top:1px solid #1a1a1a}
+  .search{
+    width:260px;height:30px;background:#0f0f0f;border:1px solid var(--line);border-radius:7px;
+    padding:0 10px;font-size:12.5px;color:var(--text);outline:none;
+  }
+  .search:focus{border-color:#4a4a4a}
+  .search::placeholder{color:var(--dim)}
+  .chips{display:flex;gap:6px;margin:0 0 10px}
+  .chip{
+    padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--muted);background:#0b0b0b;
+  }
+  .chip:hover{color:var(--text);border-color:#3a3a3a}
+  .chip.active{background:#fff;border-color:#fff;color:#000;font-weight:500}
+  .menu-wrap{position:relative}
+  .menu{
+    position:absolute;right:0;top:34px;min-width:220px;background:#0f0f0f;border:1px solid #2a2a2a;
+    border-radius:9px;padding:5px;display:none;z-index:30;box-shadow:0 20px 50px rgba(0,0,0,.7);
+  }
+  .menu.show{display:block}
+  .menu-item{
+    display:flex;width:100%;text-align:left;padding:7px 10px;border-radius:6px;font-size:12.5px;color:#d4d4d4;
+  }
+  .menu-item:hover{background:#1a1a1a;color:#fff}
+  .menu-item.danger{color:#ffb4b4}
+  .menu-sep{height:1px;background:#1f1f1f;margin:4px 6px}
+  .skeleton{height:44px;border-radius:6px;background:linear-gradient(90deg,#101010,#171717,#101010);background-size:200% 100%;animation:sk 1.2s infinite}
+  @keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .row .title-cell{display:flex;flex-direction:column;gap:1px;overflow:hidden}
+  .row .title-cell .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .title-cell .s{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .audit-row{display:grid;grid-template-columns:110px 1fr 130px;gap:10px;padding:7px 0;border-bottom:1px solid #1a1a1a;font-size:12.5px}
+  .audit-row .who{color:var(--dim);font-size:11.5px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ws-switch{display:flex;gap:6px;align-items:center;padding:0 8px 12px}
+  .ws-select{
+    flex:1;background:#0f0f0f;border:1px solid var(--line);border-radius:7px;padding:6px 8px;
+    font-size:12.5px;color:var(--text);outline:none;min-width:0;
+  }
+  .ws-select:focus{border-color:#4a4a4a}
+  .banner{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;
+    background:#141414;border:1px solid #333333;color:#e5e5e5;
+  }
+  .banner:hover{background:#1c1c1c}
+
+
+
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <div class="brand-name">Shadow AI</div>
+        <div class="brand-sub">локальный прототип</div>
+      </div>
+    </div>
+
+    <div class="ws-switch">
+      <select class="ws-select" id="wsSelect" title="Рабочее пространство"></select>
+      <button class="btn sm ghost" id="wsNew" title="Новое пространство">+</button>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="sessions"><span class="ico">◧</span> Сессии</button>
+      <button class="nav-item" data-view="playbooks"><span class="ico">▤</span> Регламенты</button>
+      <button class="nav-item" data-view="runs"><span class="ico">▷</span> Прогоны</button>
+      <button class="nav-item" data-view="settings"><span class="ico">⚙</span> Настройки</button>
+      <button class="nav-item" data-view="audit"><span class="ico">≡</span> Журнал</button>
+    </nav>
+
+    <div class="nav-sep"></div>
+
+    <div class="side-foot">
+      <div class="pill" id="userPill" style="display:none">
+        <span class="dot ok"></span><span id="userEmail" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+        <button class="btn sm ghost" id="logoutBtn" style="margin-left:auto;padding:3px 7px">Выйти</button>
+      </div>
+      <div class="pill"><span class="dot ok" id="llmDot"></span><span id="llmText">DeepSeek · проверка…</span></div>
+      <div class="pill"><span class="dot"></span><span id="srvText">127.0.0.1:8765</span></div>
+    </div>
+  </aside>
+
+  <!-- main -->
+  <section class="main">
+    <header class="topbar">
+      <h1 id="topTitle">Сессии</h1>
+      <span class="crumb" id="crumb"></span>
+      <button class="banner" id="verifyBanner" style="display:none" onclick="resendVerify()">Почта не подтверждена — отправить письмо</button>
+      <div class="spacer"></div>
+      <input class="search" id="searchInput" placeholder="Поиск: название, цель, id   ( / )">
+      <span class="badge" id="queueBadge" style="display:none"></span>
+      <button class="btn" id="refreshBtn">Обновить</button>
+      <button class="btn primary" id="recordBtn">● Новая запись</button>
+    </header>
+
+    <div class="content">
+      <div id="sessionsView">
+      <div class="chips" id="chips">
+        <button class="chip active" data-filter="all">Все</button>
+        <button class="chip" data-filter="ready">С регламентом</button>
+        <button class="chip" data-filter="archived">Архив</button>
+      </div>
+      <div class="table-head">
+        <span></span><span>Сессия</span><span>События</span><span>Скриншоты</span><span>Прогоны</span>
+        <span>Статус</span><span>Создана</span><span></span>
+      </div>
+      <div id="rows"></div>
+      <div id="emptyState" class="empty" style="display:none"></div>
+      </div>
+
+      <div id="playbooksView" style="display:none">
+        <div id="playbookRows"></div>
+        <div id="pbEmpty" class="empty" style="display:none">
+          <h3>Пока нет регламентов</h3>
+          <p>Регламент создаётся автоматически после генерации playbook из сессии — или вручную из карточки сессии.</p>
+          <button class="btn primary" onclick="setView('sessions')">Перейти к сессиям</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- drawer -->
+    <div class="drawer" id="drawer">
+      <div class="drawer-head">
+        <div class="drawer-title"><span id="dTitle">session</span><span class="badge" id="dBadge" style="display:none"></span></div>
+        <div class="drawer-sub" id="dSub"></div>
+        <div class="drawer-actions">
+          <button class="btn sm" id="dGenerate">Сгенерировать playbook</button>
+          <button class="btn sm primary" id="dExecute">Запустить</button>
+          <button class="btn sm ghost" id="dClose">Закрыть</button>
+          <button class="btn sm ghost" id="dRerecord" title="Записать новую демонстрацию на основе этой">Записать заново</button>
+          <div class="menu-wrap" style="margin-left:auto">
+            <button class="btn sm" id="dMenuBtn" title="Действия">⋯</button>
+            <div class="menu" id="dMenu">
+              <button class="menu-item" onclick="renameSession()">Переименовать</button>
+              <button class="menu-item" onclick="copySessionLink()">Копировать ссылку</button>
+              <div class="menu-sep"></div>
+              <button class="menu-item" onclick="exportFile('playbook')">Скачать playbook.txt</button>
+              <button class="menu-item" onclick="exportFile('instruction')">Скачать CLI-инструкцию</button>
+              <button class="menu-item" onclick="exportZip()">Скачать ZIP с артефактами</button>
+              <div class="menu-sep"></div>
+              <button class="menu-item" id="dArchiveItem" onclick="toggleArchive()">В архив</button>
+              <button class="menu-item danger" onclick="deleteSession()">Удалить</button>
+            </div>
+          </div>
+        </div>
+        <div class="guide" id="guide"></div>
+      </div>
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="playbook">Playbook</button>
+        <button class="tab" data-tab="events">События</button>
+        <button class="tab" data-tab="shots">Скриншоты</button>
+        <button class="tab" data-tab="runs">Прогоны</button>
+      </div>
+      <div class="tab-body" id="tabBody"></div>
+    </div>
+  </section>
+</div>
+
+<!-- console -->
+<div class="console" id="console">
+  <div class="console-head">
+    <span class="dot pulse" id="consDot"></span>
+    <span class="title" id="consTitle">Задача</span>
+    <span class="spacer"></span>
+    <span class="muted" id="consStatus" style="color:var(--dim);font-size:12px"></span>
+    <button class="btn sm danger" id="consStop" style="display:none">Стоп</button>
+    <button class="btn sm ghost" id="consClose">×</button>
+  </div>
+  <pre id="consLog"></pre>
+</div>
+
+<!-- modals -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-head" id="mTitle">Заголовок</div>
+    <div class="modal-body" id="mBody"></div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="mCancel">Отмена</button>
+      <button class="btn primary" id="mOk">ОК</button>
+    </div>
+  </div>
+</div>
+
+<div class="countdown" id="countdown">
+  <div class="num" id="cdNum">3</div>
+  <div class="lbl">приготовьтесь — запись начнётся</div>
+</div>
+
+<div class="recbar" id="recbar">
+  <span class="dot err pulse"></span>
+  <span class="lbl">Идёт запись</span>
+  <span class="t" id="recTime">00:00</span>
+  <button class="btn sm danger" id="recStop">Остановить</button>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- auth -->
+<div class="auth" id="auth">
+  <div class="auth-shell">
+    <main class="auth-main">
+      <div class="auth-stack">
+      <div class="auth-card">
+        <div class="auth-head">
+          <div class="auth-logo">
+            <span class="brand-mark">S</span>
+            <span class="auth-logo-text">shadow ai</span>
+          </div>
+          <h2 class="auth-title" id="authTitle">Войти в Shadow AI</h2>
+          <p class="auth-subtitle" id="authSubtitle">С возвращением. Войдите, чтобы продолжить.</p>
+
+          <div class="auth-social">
+            <button class="auth-social-btn" disabled title="Скоро">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M21.35 11.1H12v2.9h5.35c-.25 1.4-1.75 4.1-5.35 4.1a6.1 6.1 0 0 1 0-12.2c1.7 0 2.85.72 3.5 1.34l2.4-2.3C16.4 3.5 14.4 2.6 12 2.6a9.4 9.4 0 1 0 0 18.8c5.4 0 9-3.8 9-9.15 0-.62-.07-1.1-.15-1.55Z"/></svg>
+            </button>
+            <button class="auth-social-btn" disabled title="Скоро">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+            </button>
+            <button class="auth-social-btn" disabled title="Скоро">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 5h18v14H3V5Zm2 2v.4l7 4.6 7-4.6V7H5Zm14 10V9.6l-7 4.6-7-4.6V17h14Z"/></svg>
+            </button>
+          </div>
+          <div class="auth-divider"><span>или</span></div>
+        </div>
+
+        <div class="auth-form">
+          <div class="field" id="authNameField" style="display:none">
+            <label>Имя</label><input class="input" id="authName" autocomplete="name" placeholder="Как к вам обращаться">
+          </div>
+          <div class="field" id="authEmailField">
+            <label>Email</label>
+            <input class="input" id="authEmail" type="email" autocomplete="username" placeholder="Введите email">
+          </div>
+          <div class="field" id="authPassField">
+            <label>Пароль</label>
+            <div class="input-wrap">
+              <input class="input" id="authPass" type="password" autocomplete="current-password" placeholder="Минимум 8 символов">
+              <button class="input-eye" type="button" aria-label="Показать пароль" onclick="togglePass()">◉</button>
+            </div>
+          </div>
+          <div class="field" id="authPass2Field" style="display:none">
+            <label>Повторите пароль</label>
+            <input class="input" id="authPass2" type="password" autocomplete="new-password" placeholder="Повторите пароль">
+          </div>
+          <div class="field" id="authCodeField" style="display:none">
+            <label>Код из приложения</label>
+            <input class="input" id="authCode" inputmode="numeric" maxlength="6" placeholder="000000" style="letter-spacing:.4em;text-align:center">
+          </div>
+
+          <div class="auth-err" id="authErr"></div>
+
+          <button class="btn primary auth-submit" id="authSubmit">Продолжить <span class="chev-r">›</span></button>
+
+          <div class="auth-hint-row" id="authHintRow">
+            <button class="link" id="forgotLink">Забыли пароль?</button>
+            <span class="hint" id="authNote"></span>
+          </div>
+        </div>
+
+        <div class="auth-switch" id="authSwitch">
+          <span id="authSwitchText">Нет аккаунта?</span>
+          <button class="link" id="authSwitchBtn">Зарегистрироваться</button>
+        </div>
+        <div class="auth-secured">Защищено Shadow AI · scrypt · HttpOnly</div>
+      </div>
+
+      <div class="auth-legal">
+        Продолжая, вы принимаете <a href="#" onclick="return false">Условия</a> и
+        <a href="#" onclick="return false">Политику конфиденциальности</a>.
+      </div>
+      </div>
+    </main>
+
+    <aside class="auth-aside">
+      <div class="auth-quote">
+        <div class="auth-quote-mark">“</div>
+        <p class="auth-quote-text">Покажите задачу один раз — дальше агент выполняет её сам: кликает, печатает и проверяет результат.</p>
+        <div class="auth-quote-author">
+          <span class="auth-avatar">S</span>
+          <span>
+            <span class="auth-quote-name">Shadow AI</span>
+            <span class="auth-quote-role">запись → регламент → прогон</span>
+          </span>
+        </div>
+        <div class="auth-proof">
+          <div class="auth-proof-row"><span class="dot ok"></span> Демонстрация записана<span class="auth-proof-val">48 событий</span></div>
+          <div class="auth-proof-row"><span class="dot ok"></span> Регламент собран<span class="auth-proof-val">playbook.txt</span></div>
+          <div class="auth-proof-row"><span class="dot ok"></span> Задача выполнена<span class="auth-proof-val">6 шагов</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+
+<script>
+// ------------------------------------------------------------------ state
+const state = { sessions: [], selected: null, detail: null, tab: 'playbook',
+                job: null, poll: null, recJob: null, recTimer: null,
+                me: null, workspaceId: localStorage.getItem('shadow_ws') || '',
+                unclaimed: [], resetToken: null, need2fa: false,
+                q: '', filter: 'all', loading: false };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(url, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ 'X-Workspace': state.workspaceId || '' }, opts.headers || {});
+  const r = await fetch(url, opts);
+  const text = await r.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+  if (!r.ok) {
+    const err = new Error(data.error || ('HTTP ' + r.status));
+    err.code = data.code; err.status = r.status;
+    throw err;
+  }
+  return data;
+}
+
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 4200);
+  setTimeout(() => el.remove(), 4700);
+}
+
+// ------------------------------------------------------------------ modal
+function modal({ title, body, okText = 'OK', onOk, wide = false }) {
+  $('mTitle').textContent = title;
+  $('mBody').innerHTML = body;
+  document.querySelector('#overlay .modal').classList.toggle('wide', !!wide);
+  $('mOk').textContent = okText;
+  $('mCancel').style.display = (okText === 'Закрыть') ? 'none' : '';
+  $('overlay').classList.add('show');
+  const close = () => { $('overlay').classList.remove('show'); $('mOk').onclick = null; $('mCancel').onclick = null; };
+  $('mCancel').onclick = close;
+  $('mOk').onclick = async () => {
+    try { const keep = await onOk(); if (keep !== true) close(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  const first = $('mBody').querySelector('input,textarea');
+  if (first) setTimeout(() => first.focus(), 30);
+}
+
+// ------------------------------------------------------------------ sessions
+async function loadHealth() {
+  try {
+    const h = await api('/api/health');
+    $('llmText').textContent = `${h.provider || '?'} · ${h.model || '?'}`;
+    $('llmDot').className = 'dot ' + (h.key_present ? 'ok' : 'err');
+    $('srvText').textContent = location.host;
+  } catch { $('llmDot').className = 'dot err'; $('llmText').textContent = 'сервер недоступен'; }
+}
+
+async function loadSessions(keepSelection) {
+  const url = '/api/sessions' + (state.filter === 'archived' ? '?archived=1' : '');
+  const data = await api(url);
+  state.sessions = data.sessions || [];
+  state.unclaimed = data.unclaimed || [];
+  state.workspace = data.workspace || null;
+  renderRows();
+  if (keepSelection && state.selected) {
+    const s = state.sessions.find(x => x.id === state.selected);
+    if (s) loadDetail(state.selected, false);
+  }
+}
+
+function visibleSessions() {
+  const q = (state.q || '').trim().toLowerCase();
+  return (state.sessions || []).filter(s => {
+    if (state.filter === 'archived') { if (!s.archived) return false; }
+    else if (s.archived) return false;
+    if (state.filter === 'ready' && !s.has_playbook) return false;
+    if (!q) return true;
+    return ((s.title || '') + ' ' + s.id + ' ' + (s.goal || '')).toLowerCase().includes(q);
+  });
+}
+
+function renderRows() {
+  const rows = $('rows');
+  rows.innerHTML = '';
+  const visible = visibleSessions();
+
+  if (!visible.length) {
+    const unclaimed = state.unclaimed || [];
+    const searching = !!(state.q || '').trim() || state.filter !== 'all';
+    $('emptyState').innerHTML = searching
+      ? `<h3>Ничего не найдено</h3><p>Попробуйте другой запрос или снимите фильтр.</p>
+         <button class="btn" onclick="resetSearch()">Сбросить поиск</button>`
+      : `<h3>Пока нет ни одной сессии</h3>
+         <p>Запишите демонстрацию: откройте Блокнот, напечатайте текст, нажмите ESC.</p>
+         <button class="btn primary" onclick="openRecordModal()">● Начать запись</button>
+         ${unclaimed.length ? `<div class="thin" style="margin:20px auto;max-width:320px"></div>
+           <p>На диске найдено старых сессий: <b>${unclaimed.length}</b>. Их можно привязать к этому пространству.</p>
+           <button class="btn" onclick="importLegacy()">Импортировать ${unclaimed.length}</button>` : ''}`;
+    $('emptyState').style.display = 'block';
+  } else {
+    $('emptyState').style.display = 'none';
+  }
+
+  visible.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'row' + (s.id === state.selected ? ' sel' : '');
+    el.onclick = () => loadDetail(s.id, true);
+
+    let badge = '<span class="badge empty">запись</span>';
+    if (s.job) badge = `<span class="badge run"><span class="dot pulse" style="background:#e5e5e5"></span>${s.job_kind === 'record' ? 'запись…' : s.job_kind === 'generate' ? 'генерация…' : 'запуск…'}</span>`;
+    else if (s.archived) badge = '<span class="badge">архив</span>';
+    else if (s.has_playbook) badge = '<span class="badge ok">playbook</span>';
+    else if (s.events > 0) badge = '<span class="badge">записано</span>';
+
+    const subtitle = s.goal || s.id;
+    el.innerHTML = `
+      <span class="dot ${s.archived ? '' : s.has_playbook ? 'ok' : s.events ? 'warn' : ''}"></span>
+      <span class="title-cell">
+        <span class="t">${esc(s.title || s.id)}</span>
+        <span class="s">${esc(subtitle)}</span>
+      </span>
+      <span class="mono">${s.events}</span>
+      <span class="mono">${s.screenshots}</span>
+      <span class="mono">${s.runs}</span>
+      <span>${badge}</span>
+      <span class="muted" style="font-size:12px">${esc(s.created)}</span>
+      <span class="chev">›</span>`;
+    rows.appendChild(el);
+  });
+}
+
+function resetSearch() {
+  state.q = '';
+  state.filter = 'all';
+  $('searchInput').value = '';
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'all'));
+  loadSessions();
+}
+
+
+// ------------------------------------------------------------------ detail
+async function loadDetail(id, open = true) {
+  state.selected = id;
+  renderRows();
+  const d = await api('/api/sessions/' + encodeURIComponent(id));
+  state.detail = d;
+  $('dTitle').textContent = d.title || d.id;
+  $('dArchiveItem').textContent = d.archived ? 'Вернуть из архива' : 'В архив';
+  $('dSub').textContent = `событий: ${d.event_count} · скриншотов: ${d.screenshots.length} · прогонов: ${d.runs.length}` + (d.goal ? ` · цель: ${d.goal}` : '');
+  const b = $('dBadge');
+  b.style.display = '';
+  b.className = 'badge ' + (d.playbook ? 'ok' : '');
+  b.textContent = d.playbook ? 'playbook' : 'без playbook';
+  renderGuide();
+  renderTab();
+  if (open) $('drawer').classList.add('open');
+}
+
+// ------------------------------------------------------------------ guided flow
+function renderGuide() {
+  const d = state.detail;
+  const g = $('guide');
+  if (!d) { g.classList.remove('show'); return; }
+  g.classList.add('show');
+  const prevSteps = ($('gSteps') && $('gSteps').value) || '20';
+
+  const hasRec = d.event_count > 0;
+  const hasBook = !!d.playbook;
+  const hasRun = d.runs.length > 0;
+
+  const cls = (done, now) => 'g-step ' + (done ? 'done' : now ? 'now' : '');
+  const mark = (done) => (done ? '✓' : '○');
+
+  let html = `<div class="g-steps">
+      <span class="${cls(hasRec, !hasRec)}"><span class="n">${mark(hasRec)}</span> 1 · Запись</span>
+      <span class="g-sep">→</span>
+      <span class="${cls(hasBook, hasRec && !hasBook)}"><span class="n">${mark(hasBook)}</span> 2 · Playbook</span>
+      <span class="g-sep">→</span>
+      <span class="${cls(hasRun, hasBook && !hasRun)}"><span class="n">${mark(hasRun)}</span> 3 · Запуск</span>
+    </div>`;
+
+  if (!hasRec) {
+    html += `<div class="g-title">Шаг 1. Запишите демонстрацию — один раз покажите, что должен делать агент.</div>
+      <div class="g-row"><button class="btn sm" onclick="openRecordModal()">● Начать запись</button>
+      <span class="hint">Стоп — ESC или кнопка в интерфейсе</span></div>`;
+  } else if (!hasBook) {
+    html += `<div class="g-title">Шаг 2. Запись готова: <b>${d.event_count}</b> событий, ${d.screenshots.length} скриншотов.
+      Сформулируйте цель — агент соберёт по ней playbook.</div>
+      <div class="g-row"><button class="btn sm primary" onclick="openGenerateModal()">Сгенерировать playbook</button></div>`;
+  } else if (!hasRun) {
+    html += `<div class="g-title">Шаг 3. Playbook готов. Запустите агента — он выполнит задачу по регламенту.</div>
+      <div class="g-row">
+        <input class="g-input" id="gSteps" type="number" min="1" max="100" value="20" title="максимум шагов">
+        <button class="btn sm primary" onclick="runFromGuide()">Запустить</button>
+        <button class="btn sm ghost" onclick="openGenerateModal()">Перегенерировать</button>
+      </div>`;
+  } else {
+    html += `<div class="g-title">Цикл пройден. Последний прогон: <b>${esc(d.runs[0].name)}</b>.
+      Можно запустить ещё раз или перегенерировать регламент под другую цель.</div>
+      <div class="g-row">
+        <input class="g-input" id="gSteps" type="number" min="1" max="100" value="20" title="максимум шагов">
+        <button class="btn sm primary" onclick="runFromGuide()">Запустить ещё раз</button>
+        <button class="btn sm ghost" onclick="openRunLog('${esc(d.runs[0].name)}')">Открыть лог</button>
+        <button class="btn sm ghost" onclick="openGenerateModal()">Перегенерировать</button>
+      </div>`;
+  }
+
+  g.innerHTML = html;
+  const stepsInput = $('gSteps');
+  if (stepsInput) stepsInput.value = prevSteps;
+}
+
+function runFromGuide() {
+  const el = $('gSteps');
+  const steps = Math.max(1, Math.min(100, parseInt(el && el.value ? el.value : '20', 10) || 20));
+  startExecution(steps);
+}
+
+function renderTab() {
+  const d = state.detail;
+  if (!d) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.tab));
+  const body = $('tabBody');
+
+  if (state.tab === 'playbook') {
+    body.innerHTML = d.playbook
+      ? `<div class="pre">${esc(d.playbook)}</div>`
+      : `<div class="empty"><h3>Playbook ещё не сгенерирован</h3><p>Задайте цель и запустите генерацию.</p>
+         <button class="btn primary" onclick="openGenerateModal()">Сгенерировать playbook</button></div>`;
+    return;
+  }
+
+  if (state.tab === 'events') {
+    if (!d.events.length) { body.innerHTML = '<div class="empty"><p>Событий нет.</p></div>'; return; }
+    body.innerHTML = d.events.map((e, i) => `
+      <div class="ev">
+        <div class="t">${i + 1}. ${esc(e.timestamp || '')}</div>
+        <div><span class="a">${esc(e.action || '?')}</span> ${esc(JSON.stringify(e.value ?? ''))}</div>
+      </div>`).join('');
+    return;
+  }
+
+  if (state.tab === 'shots') {
+    if (!d.screenshots.length) { body.innerHTML = '<div class="empty"><p>Скриншотов нет.</p></div>'; return; }
+    body.innerHTML = `<div class="shots">` + d.screenshots.map(n => `
+      <div class="shot">
+        <img loading="lazy" src="/api/artifact?session=${encodeURIComponent(d.id)}&file=${encodeURIComponent('screenshots/' + n)}">
+        <span>${esc(n)}</span>
+      </div>`).join('') + `</div>`;
+    return;
+  }
+
+  if (state.tab === 'runs') {
+    const list = d.runs_db || [];
+    if (!list.length) {
+      body.innerHTML = '<div class="empty"><p>Прогонов ещё не было.</p><button class="btn primary" onclick="openExecuteModal()">Запустить</button></div>';
+      return;
+    }
+    body.innerHTML = list.map(r => `
+      <div class="run-row" onclick="openRunModal('${esc(r.id)}')">
+        <span class="st ${esc(r.status)}"></span>
+        <span>${esc(r.status_label)}</span>
+        <span style="color:var(--dim);font-size:11.5px">${esc((r.started_at || '').replace('T', ' ').slice(0, 16))}</span>
+        <span class="meta">${r.steps} шаг · ${fmtDur(r.duration_ms)}${(r.tokens_in || r.tokens_out) ? ' · ' + r.tokens_in + '/' + r.tokens_out + ' т.' : ''}</span>
+      </div>`).join('');
+    return;
+  }
+}
+
+const fmtDur = (ms) => !ms ? '—' : (ms < 60000 ? (ms / 1000).toFixed(1) + ' с' : Math.round(ms / 60000) + ' мин');
+
+async function openRunModal(runId) {
+  let run;
+  try { run = await api('/api/runs/' + encodeURIComponent(runId)); }
+  catch (e) { toast(e.message, 'err'); return; }
+
+  const sid = state.selected;
+  const shot = (rel) => rel ? `/api/artifact?session=${encodeURIComponent(sid)}&file=${encodeURIComponent(rel)}` : '';
+
+  const steps = (run.steps_detail || []).map(s => `
+    <div class="step">
+      <div class="step-head">
+        <span class="n">#${s.idx}</span><b>${esc(s.action_type || '')}</b>
+        <span style="margin-left:auto;color:var(--dim);font-size:11px">${s.tokens_in || 0}→${s.tokens_out || 0} т.</span>
+      </div>
+      <div class="step-body">
+        ${s.thought ? `<div class="lbl">мысль</div><div>${esc(s.thought)}</div>` : ''}
+        ${s.outcome ? `<div class="lbl">результат</div><div>${esc(s.outcome)}</div>` : ''}
+        ${s.action ? `<div class="lbl">действие</div><div style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${esc(s.action)}</div>` : ''}
+      </div>
+      ${(s.screenshot_before || s.screenshot_after) ? `<div class="step-shots">
+        ${s.screenshot_before ? `<figure><img loading="lazy" src="${shot(s.screenshot_before)}"><figcaption>до</figcaption></figure>` : ''}
+        ${s.screenshot_after ? `<figure><img loading="lazy" src="${shot(s.screenshot_after)}"><figcaption>после</figcaption></figure>` : ''}
+      </div>` : ''}
+    </div>`).join('');
+
+  modal({
+    title: 'Прогон · ' + run.status_label,
+    body: `
+      <div class="run-stats">
+        <div class="run-stat"><div class="k">шаги</div><div class="v">${run.steps}${run.max_steps ? '/' + run.max_steps : ''}</div></div>
+        <div class="run-stat"><div class="k">время</div><div class="v">${fmtDur(run.duration_ms)}</div></div>
+        <div class="run-stat"><div class="k">токены</div><div class="v">${run.tokens_in}/${run.tokens_out}</div></div>
+        <div class="run-stat"><div class="k">оценка</div><div class="v">$${(run.cost_usd || 0).toFixed(3)}</div></div>
+      </div>
+      ${run.goal ? `<div class="hint" style="margin-bottom:8px">цель: ${esc(run.goal)}</div>` : ''}
+      ${run.model ? `<div class="hint" style="margin-bottom:10px">модель: ${esc(run.model)}</div>` : ''}
+      ${run.error ? `<div class="auth-err" style="margin-bottom:10px">${esc(run.error)}</div>` : ''}
+      <div style="max-height:54vh;overflow:auto">${steps || '<div class="hint">шагов нет</div>'}</div>`,
+    okText: 'Закрыть',
+    onOk: () => {}
+  });
+}
+
+function beep(ok = true) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = ok ? 880 : 440;
+    gain.gain.value = 0.035;
+    osc.start();
+    osc.stop(ctx.currentTime + 0.13);
+  } catch (e) { /* без звука */ }
+}
+
+
+async function openRunLog(runName) {
+  const d = state.detail;
+  if (!d) return;
+  try {
+    const r = await fetch(`/api/artifact?session=${encodeURIComponent(d.id)}&file=${encodeURIComponent(runName + '/agent_log.txt')}`);
+    const text = await r.text();
+    showConsole(`Лог ${runName}`, text, 'done');
+    $('consLog').scrollTop = $('consLog').scrollHeight;
+  } catch (e) { toast('Не удалось открыть лог: ' + e.message, 'err'); }
+}
+
+// ------------------------------------------------------------------ console / job
+function showConsole(title, text, status) {
+  $('console').classList.add('show');
+  $('consTitle').textContent = title;
+  $('consLog').textContent = text || '';
+  $('consStatus').textContent = status || '';
+  $('consDot').className = 'dot ' + (status === 'done' ? 'ok' : status === 'failed' ? 'err' : 'pulse');
+  $('consLog').scrollTop = $('consLog').scrollHeight;
+}
+
+function stopPolling() { if (state.poll) { clearInterval(state.poll); state.poll = null; } }
+
+// Запись ведём молча: по завершении открываем сессию и показываем шаг 2.
+function watchRecord(jobId, sid) {
+  stopPolling();
+  state.jobId = jobId;
+  const tick = async () => {
+    try {
+      const j = await api('/api/jobs/' + jobId);
+      if (j.status === 'running') return;
+      stopPolling();
+      clearInterval(state.recTimer);
+      $('recbar').classList.remove('show');
+      if (j.status === 'done') {
+        await loadSessions();
+        await loadDetail(sid, true);
+        beep(true);
+        toast('Запись сохранена — шаг 2: playbook', 'ok');
+      } else if (j.status === 'failed') {
+        toast('Запись завершилась с ошибкой: ' + (j.error || j.returncode), 'err');
+        await loadSessions();
+      }
+    } catch (e) { /* тихо */ }
+  };
+  tick();
+  state.poll = setInterval(tick, 1500);
+}
+
+function watchJob(jobId, title, onDone) {
+  stopPolling();
+  state.jobId = jobId;
+  $('console').classList.add('show');
+  $('consStop').style.display = '';
+  $('consTitle').textContent = title;
+  $('consStatus').textContent = 'выполняется…';
+  $('consDot').className = 'dot pulse';
+  $('consLog').textContent = '';
+
+  const tick = async () => {
+    try {
+      const j = await api('/api/jobs/' + jobId);
+      $('consLog').textContent = j.log_tail || '';
+      $('consLog').scrollTop = $('consLog').scrollHeight;
+      if (j.status !== 'running') {
+        stopPolling();
+        $('consStop').style.display = 'none';
+        beep(j.status === 'done');
+        $('consDot').className = 'dot ' + (j.status === 'done' ? 'ok' : j.status === 'stopped' ? 'warn' : 'err');
+        $('consStatus').textContent = j.status === 'done' ? 'готово'
+          : j.status === 'stopped' ? 'остановлено'
+          : ('ошибка: ' + (j.error || j.returncode));
+        if (onDone) onDone(j);
+      }
+    } catch (e) { /* тихо */ }
+  };
+  tick();
+  state.poll = setInterval(tick, 1500);
+}
+
+$('consStop').onclick = async () => {
+  if (!state.jobId) return;
+  try {
+    const r = await api('/api/jobs/' + state.jobId + '/stop', { method: 'POST' });
+    toast(r.stopped ? 'Останавливаю…' : ('Не удалось: ' + (r.reason || '')), r.stopped ? 'ok' : 'err');
+  } catch (e) { toast(e.message, 'err'); }
+};
+
+$('consClose').onclick = () => $('console').classList.remove('show');
+
+// ------------------------------------------------------------------ recording
+function openRecordModal(baseId) {
+  const def = baseId || 'rec_' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '').slice(0, 15);
+  modal({
+    title: 'Новая запись',
+    body: `<div class="field"><label>Имя сессии</label>
+             <input class="input" id="recId" value="${def}"></div>
+           <div class="hint">После старта будет 3 секунды на подготовку. Остановить — кнопка в интерфейсе или клавиша ESC.
+           Не используйте кириллицу в демонстрации: агент печатает только латиницей.</div>`,
+    okText: 'Начать',
+    onOk: async () => {
+      const sid = $('recId').value.trim() || def;
+      const r = await api('/api/record/start', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ session_id: sid }) });
+      state.recJob = r.job_id;
+      state.selected = r.session_id;
+      $('overlay').classList.remove('show');
+      countdownThenRecord(r.session_id, r.job_id);
+    }
+  });
+}
+
+function countdownThenRecord(sid, jobId) {
+  let n = 3;
+  $('countdown').classList.add('show');
+  $('cdNum').textContent = n;
+  const t = setInterval(() => {
+    n -= 1;
+    $('cdNum').textContent = n > 0 ? n : '●';
+    if (n <= 0) {
+      clearInterval(t);
+      setTimeout(() => $('countdown').classList.remove('show'), 450);
+      $('recbar').classList.add('show');
+      let sec = 0;
+      $('recTime').textContent = '00:00';
+      state.recTimer = setInterval(() => {
+        sec++; $('recTime').textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+      }, 1000);
+      toast('Запись пошла: ' + sid, 'ok');
+      loadSessions();
+      watchRecord(jobId, sid);
+    }
+  }, 900);
+}
+
+$('recStop').onclick = async () => {
+  try {
+    await api('/api/record/stop', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ session_id: state.selected || '' }) });
+  } catch (e) { toast(e.message, 'err'); }
+  clearInterval(state.recTimer);
+  $('recbar').classList.remove('show');
+  setTimeout(loadSessions, 1200);
+};
+
+// ------------------------------------------------------------------ generate
+function openGenerateModal() {
+  const sid = state.selected;
+  if (!sid) { toast('Выберите сессию', 'err'); return; }
+  const d = state.detail || {};
+  const tpl = d.goal_template || d.goal || '';
+  modal({
+    title: 'Генерация playbook',
+    body: `<div class="field"><label>Что должен сделать агент? (цель)</label>
+             <textarea class="input" id="goal" placeholder="Например: Открой Блокнот и напечатай: Automation works.">${esc(tpl)}</textarea></div>
+           <div class="hint">Цель может отличаться от демонстрации — так проверяется обобщение. Она запомнится как шаблон для этой сессии.</div>`,
+    okText: 'Сгенерировать',
+    onOk: async () => {
+      const goal = $('goal').value.trim();
+      const r = await api('/api/generate', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ session_id: sid, goal }) });
+      $('overlay').classList.remove('show');
+      watchJob(r.job_id, 'Генерация playbook · ' + sid, () => {
+        loadSessions().then(() => loadDetail(sid, false)).then(() => toast('Playbook готов', 'ok'));
+      });
+    }
+  });
+}
+
+// ------------------------------------------------------------------ execute
+async function startExecution(steps) {
+  const sid = state.selected;
+  if (!sid) { toast('Выберите сессию', 'err'); return; }
+  try {
+    const r = await api('/api/execute', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ session_id: sid, max_steps: steps })
+    });
+    if (r.error) throw new Error(r.error);
+    watchJob(r.job_id, 'Исполнение · ' + sid, () => {
+      loadSessions().then(() => loadDetail(sid, false)).then(() => toast('Прогон завершён', 'ok'));
+    });
+  } catch (e) { toast(e.message, 'err'); }
+}
+function openExecuteModal() {
+  const sid = state.selected;
+  if (!sid) { toast('Выберите сессию', 'err'); return; }
+  const d = state.detail || {};
+  if (!d.playbook) { toast('Сначала сгенерируйте playbook', 'err'); return; }
+  modal({
+    title: 'Запуск агента',
+    body: `<div class="field"><label>Максимум шагов</label>
+             <input class="input" id="steps" type="number" min="1" max="100" value="20"></div>
+           <div class="hint">Во время исполнения не трогайте мышь и клавиатуру. Остановить — Ctrl+C в консоли сервера.</div>`,
+    okText: 'Запустить',
+    onOk: async () => {
+      const steps = parseInt($('steps').value || '20', 10);
+      $('overlay').classList.remove('show');
+      await startExecution(Math.max(1, Math.min(100, steps || 20)));
+    }
+  });
+}
+
+// ------------------------------------------------------------- views
+function setView(view) {
+  state.view = view;
+  const isSessions = view === 'sessions';
+  $('sessionsView').style.display = isSessions ? '' : 'none';
+  $('playbooksView').style.display = view === 'playbooks' ? '' : 'none';
+  $('chips').style.display = isSessions ? '' : 'none';
+  $('searchInput').style.display = isSessions ? '' : 'none';
+  $('recordBtn').style.display = isSessions ? '' : 'none';
+  $('topTitle').textContent = view === 'playbooks' ? 'Регламенты' : 'Сессии';
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.view === view));
+  if (view === 'playbooks') loadPlaybooks().catch(() => {});
+}
+
+async function loadPlaybooks() {
+  const data = await api('/api/playbooks');
+  state.playbooks = data.playbooks || [];
+  renderPlaybooks();
+  updateQueueBadge();
+}
+
+function renderPlaybooks() {
+  const rows = $('playbookRows');
+  const list = state.playbooks || [];
+  $('pbEmpty').style.display = list.length ? 'none' : 'block';
+  rows.innerHTML = list.map(pb => `
+    <div class="pb-row" onclick="openPlaybookModal('${esc(pb.id)}')">
+      <div style="min-width:0">
+        <div class="nm">${esc(pb.name)}</div>
+        <div class="sub">v${pb.latest_version || 0} · версий: ${pb.versions}${(pb.params_found || []).length ? ' · параметров: ' + pb.params_found.length : ''}${pb.tags ? ' · ' + esc(pb.tags) : ''}</div>
+      </div>
+      <div class="right">
+        <span class="badge ${pb.status === 'published' ? 'ok' : ''}">${pb.status === 'published' ? 'опубликован' : 'черновик'}</span>
+        <span class="badge">${esc((pb.updated_at || '').replace('T', ' ').slice(0, 16))}</span>
+      </div>
+    </div>`).join('');
+}
+
+function openAllRuns() {
+  api('/api/runs').then(data => {
+    const list = data.runs || [];
+    const rows = list.map(r => `
+      <div class="run-row" onclick="openRunModal('${esc(r.id)}')">
+        <span class="st ${esc(r.status)}"></span>
+        <span>${esc(r.status_label)}</span>
+        <span style="color:var(--dim);font-size:11.5px">${esc((r.started_at || '').replace('T', ' ').slice(0, 16))}</span>
+        <span style="color:var(--dim);font-size:11.5px">${esc(r.session_id)}</span>
+        <span class="meta">${r.steps} шаг · ${fmtDur(r.duration_ms)}</span>
+      </div>`).join('');
+    modal({ title: 'Все прогоны', wide: true,
+            body: `<div style="max-height:60vh;overflow:auto">${rows || '<div class="hint">прогонов пока нет</div>'}</div>`,
+            okText: 'Закрыть', onOk: () => {} });
+  }).catch(e => toast(e.message, 'err'));
+}
+
+async function updateQueueBadge() {
+  try {
+    const q = await api('/api/queue');
+    state.queue = q;
+    const waiting = (q.queue || []).filter(x => x.status === 'queued').length;
+    const badge = $('queueBadge');
+    if (waiting || q.busy) {
+      badge.style.display = '';
+      badge.textContent = q.busy ? 'выполняется' : `в очереди: ${waiting}`;
+      badge.className = 'badge ' + (q.busy ? 'run' : '');
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch (e) { /* тихо */ }
+}
+
+async function openPlaybookModal(id) {
+  let pb;
+  try { pb = await api('/api/playbooks/' + encodeURIComponent(id)); }
+  catch (e) { toast(e.message, 'err'); return; }
+
+  state.pb = pb;
+  const latest = pb.latest || {};
+  const params = pb.params_found || [];
+  let defaults = {};
+  try { defaults = JSON.parse(latest.params || '{}'); } catch (e) { defaults = {}; }
+
+  const paramForm = params.length
+    ? params.map(p => `<div class="param-row"><label>${esc(p)}</label>
+         <input class="input" data-param="${esc(p)}" value="${esc(defaults[p] || '')}" placeholder="значение"></div>`).join('')
+    : '<div class="hint">Параметров нет — регламент запускается как есть.</div>';
+
+  const versions = (pb.versions || []).map(v => `
+    <div class="ver-row" data-ver="${esc(v.id)}" onclick="toggleVersion('${esc(v.id)}')">
+      <span class="v">v${v.version}</span>
+      <span style="color:var(--dim)">${esc((v.created_at || '').replace('T', ' ').slice(0, 16))}</span>
+      <span style="color:var(--dim);margin-left:auto">${esc(v.note || '')}</span>
+    </div>`).join('');
+
+  const scheds = (pb.schedules || []).map(s => `
+    <div class="sched-row">
+      <span>${s.kind === 'daily' ? 'каждый день' : s.kind === 'hourly' ? 'каждый час' : 'еженедельно'} ${esc(s.at_time)}</span>
+      <span style="color:var(--dim)">следующий: ${esc((s.next_run_at || '—').replace('T', ' ').slice(0, 16))}</span>
+      <button class="btn sm ghost" style="margin-left:auto" onclick="toggleSchedule('${esc(s.id)}', ${s.enabled ? 'false' : 'true'})">${s.enabled ? 'Пауза' : 'Включить'}</button>
+      <button class="btn sm danger" onclick="deleteSchedule('${esc(s.id)}')">✕</button>
+    </div>`).join('');
+
+  modal({
+    title: 'Регламент · ' + pb.name,
+    wide: true,
+    body: `
+      <div class="run-stats">
+        <div class="run-stat"><div class="k">версия</div><div class="v">v${latest.version || 0}</div></div>
+        <div class="run-stat"><div class="k">параметры</div><div class="v">${params.length}</div></div>
+        <div class="run-stat"><div class="k">прогонов</div><div class="v">${(pb.runs || []).length}</div></div>
+        <div class="run-stat"><div class="k">статус</div><div class="v" style="font-size:12.5px">${pb.status === 'published' ? 'опубликован' : 'черновик'}</div></div>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Параметры запуска (${params.length})</div>
+      ${paramForm}
+      ${params.length ? '<div class="hint" style="margin:-2px 0 8px">Плейсхолдеры взяты из текста регламента; лишние можно оставить пустыми.</div>' : ''}
+      <div class="g-row" style="margin:10px 0 16px;flex-wrap:wrap">
+        <button class="btn sm primary" onclick="runPlaybook()">Запустить</button>
+        ${params.length ? '<button class="btn sm ghost" onclick="saveParamsDefault()">Запомнить значения</button>' : ''}
+        <button class="btn sm ghost" onclick="newVersionFromSession()">Новая версия из сессии…</button>
+        <button class="btn sm ghost" onclick="togglePublish()">${pb.status === 'published' ? 'Снять с публикации' : 'Опубликовать'}</button>
+      </div>
+
+      <div class="thin"></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Текст регламента (v${latest.version || 0})</div>
+      <div class="pre" style="max-height:200px;overflow:auto;font-size:11.5px">${esc(latest.content || '')}</div>
+
+      <div class="thin"></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Версии — выберите две для сравнения</div>
+      ${versions || '<div class="hint">нет версий</div>'}
+      <div id="diffBox"></div>
+
+      <div class="thin"></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Расписание</div>
+      <div class="g-row" style="margin-bottom:8px">
+        <select class="input" id="schedKind" style="width:auto">
+          <option value="daily">каждый день</option>
+          <option value="hourly">каждый час</option>
+          <option value="weekly">еженедельно</option>
+        </select>
+        <input class="input" id="schedTime" value="09:00" style="width:90px">
+        <button class="btn sm" onclick="addSchedule()">Добавить</button>
+      </div>
+      ${scheds || '<div class="hint">расписаний нет</div>'}`,
+    okText: 'Закрыть',
+    onOk: () => {}
+  });
+}
+
+function pbParams() {
+  const out = {};
+  document.querySelectorAll('#mBody [data-param]').forEach(inp => { out[inp.dataset.param] = inp.value; });
+  return out;
+}
+
+async function runPlaybook() {
+  const pb = state.pb;
+  if (!pb || !pb.latest) { toast('У регламента нет версий', 'err'); return; }
+  try {
+    const r = await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ params: pbParams(), max_steps: 20 })
+    });
+    if (r.queued) { toast(`В очереди (позиция ${r.position})`, 'ok'); updateQueueBadge(); return; }
+    $('overlay').classList.remove('show');
+    watchJob(r.job_id, 'Исполнение · ' + pb.name, () => { updateQueueBadge(); });
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function saveParamsDefault() {
+  const pb = state.pb;
+  if (!pb || !pb.latest) return;
+  try {
+    await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/defaults', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version_id: pb.latest.id, params: pbParams() })
+    });
+    toast('Значения по умолчанию сохранены', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function togglePublish() {
+  const pb = state.pb;
+  if (!pb) return;
+  try {
+    await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/update', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: pb.status === 'published' ? 'draft' : 'published' })
+    });
+    await openPlaybookModal(pb.id);
+    renderPlaybooks();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function newVersionFromSession() {
+  const pb = state.pb;
+  if (!pb) return;
+  const sessions = state.sessions || [];
+  if (!sessions.length) { toast('Нет сессий с playbook', 'err'); return; }
+  const options = sessions.filter(s2 => s2.has_playbook)
+    .map(s2 => `<option value="${esc(s2.id)}">${esc(s2.title || s2.id)}</option>`).join('');
+  modal({
+    title: 'Новая версия из сессии',
+    body: `<div class="field"><label>Сессия</label><select class="input" id="verSession">${options}</select></div>
+           <div class="field"><label>Комментарий</label><input class="input" id="verNote" placeholder="что изменилось"></div>`,
+    okText: 'Создать версию',
+    onOk: async () => {
+      const sid = $('verSession').value;
+      const note = $('verNote').value.trim() || 'новая демонстрация';
+      await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/from-session', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sid, note })
+      });
+      $('overlay').classList.remove('show');
+      toast('Версия создана', 'ok');
+      openPlaybookModal(pb.id);
+    }
+  });
+}
+
+const verPick = [];
+async function toggleVersion(id) {
+  const idx = verPick.indexOf(id);
+  if (idx >= 0) verPick.splice(idx, 1);
+  else { verPick.push(id); if (verPick.length > 2) verPick.shift(); }
+  document.querySelectorAll('.ver-row').forEach(el => el.classList.toggle('sel', verPick.includes(el.dataset.ver)));
+  const box = $('diffBox');
+  if (verPick.length < 2) { box.innerHTML = ''; return; }
+  try {
+    const r = await api(`/api/playbooks/${encodeURIComponent(state.pb.id)}/diff?from=${encodeURIComponent(verPick[0])}&to=${encodeURIComponent(verPick[1])}`);
+    box.innerHTML = '<div class="diff">' + r.diff.map(line => {
+      const cls = line.startsWith('+') && !line.startsWith('+++') ? 'add' : line.startsWith('-') && !line.startsWith('---') ? 'del' : '';
+      return `<div class="${cls}">${esc(line)}</div>`;
+    }).join('') + '</div>';
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function addSchedule() {
+  const pb = state.pb;
+  if (!pb) return;
+  try {
+    await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/schedules', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: $('schedKind').value, at_time: $('schedTime').value, params: pbParams() })
+    });
+    toast('Расписание добавлено', 'ok');
+    openPlaybookModal(pb.id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function toggleSchedule(id, enabled) {
+  try {
+    await api(`/api/schedules/${encodeURIComponent(id)}/toggle`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    });
+    openPlaybookModal(state.pb.id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function deleteSchedule(id) {
+  try {
+    await api(`/api/schedules/${encodeURIComponent(id)}/delete`, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } });
+    openPlaybookModal(state.pb.id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ------------------------------------------------------------ session actions
+function toggleMenu(force) {
+  const m = $('dMenu');
+  const on = force === undefined ? !m.classList.contains('show') : force;
+  m.classList.toggle('show', !!on);
+}
+
+$('dMenuBtn').onclick = (e) => { e.stopPropagation(); toggleMenu(); };
+$('dMenu').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => toggleMenu(false));
+
+function currentSession() {
+  return (state.sessions || []).find(s => s.id === state.selected) || null;
+}
+
+function renameSession() {
+  const s = currentSession();
+  if (!s) { toast('Выберите сессию', 'err'); return; }
+  modal({
+    title: 'Переименовать сессию',
+    body: `<div class="field"><label>Название</label>
+             <input class="input" id="newTitle" value="${esc(s.title || s.id)}" maxlength="200"></div>
+           <div class="hint">Видно всем участникам пространства. ID остаётся прежним: ${esc(s.id)}</div>`,
+    okText: 'Сохранить',
+    onOk: async () => {
+      const title = $('newTitle').value.trim();
+      if (!title) throw new Error('Введите название');
+      await api(`/api/sessions/${encodeURIComponent(s.id)}/rename`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title })
+      });
+      await loadSessions();
+      await loadDetail(s.id, false);
+      toast('Название сохранено', 'ok');
+    }
+  });
+}
+
+async function copySessionLink() {
+  const s = currentSession();
+  if (!s) return;
+  const link = `${location.origin}${location.pathname}#session=${encodeURIComponent(s.id)}`;
+  try { await navigator.clipboard.writeText(link); toast('Ссылка скопирована', 'ok'); }
+  catch (e) { toast('Ссылка: ' + link, ''); }
+}
+
+function exportFile(kind) {
+  const s = currentSession();
+  if (!s) return;
+  window.location.href = `/api/sessions/${encodeURIComponent(s.id)}/export?kind=${kind}`;
+}
+
+function exportZip() {
+  const s = currentSession();
+  if (!s) return;
+  toast('Собираю архив…', '');
+  window.location.href = `/api/sessions/${encodeURIComponent(s.id)}/export.zip`;
+}
+
+async function toggleArchive() {
+  const s = currentSession();
+  if (!s) return;
+  try {
+    await api(`/api/sessions/${encodeURIComponent(s.id)}/archive`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ archived: !s.archived })
+    });
+    toast(s.archived ? 'Сессия возвращена из архива' : 'Сессия в архиве', 'ok');
+    if (!s.archived && state.filter !== 'archived') { $('drawer').classList.remove('open'); state.selected = null; }
+    await loadSessions();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function deleteSession() {
+  const s = currentSession();
+  if (!s) return;
+  modal({
+    title: 'Удалить сессию?',
+    body: `<div class="hint" style="margin-bottom:10px">
+             Удаление необратимо: пропадут playbook, инструкция, скриншоты и логи прогонов.
+           </div>
+           <div class="pre" style="font-size:12px">${esc(s.title || s.id)}</div>`,
+    okText: 'Удалить навсегда',
+    onOk: async () => {
+      await api(`/api/sessions/${encodeURIComponent(s.id)}/delete`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purge: true })
+      });
+      $('overlay').classList.remove('show');
+      $('drawer').classList.remove('open');
+      state.selected = null;
+      await loadSessions();
+      toast('Сессия удалена', 'ok');
+    }
+  });
+}
+
+// -------------------------------------------------------------------- audit
+async function openAudit() {
+  let entries = [];
+  try { entries = (await api('/api/audit?limit=200')).entries || []; }
+  catch (e) { toast(e.message, 'err'); return; }
+
+  const names = {
+    'user.registered': 'регистрация', 'login.success': 'вход', 'login.failed': 'неудачный вход',
+    'password.reset': 'сброс пароля', 'email.verified': 'почта подтверждена',
+    'sessions.revoked_all': 'выход со всех устройств',
+    'workspace.created': 'создано пространство', 'member.added': 'участник добавлен',
+    'member.removed': 'участник удалён', 'member.role_changed': 'смена роли',
+    'invite.created': 'приглашение', 'invite.accepted': 'приглашение принято',
+    'invite.revoked': 'приглашение отозвано',
+    'recording.created': 'создана запись', 'recording.renamed': 'переименована',
+    'recording.archived': 'в архив', 'recording.unarchived': 'из архива',
+    'recording.deleted': 'сессия удалена', '2fa.enabled': '2FA включена', '2fa.disabled': '2FA отключена',
+  };
+
+  const rows = entries.map(e => `
+    <div class="audit-row">
+      <span class="mono" style="color:var(--dim);font-size:11.5px">${esc((e.created_at || '').replace('T', ' ').slice(0, 16))}</span>
+      <span>${esc(names[e.action] || e.action)}${e.target ? ' · ' + esc(e.target) : ''}</span>
+      <span class="who">${esc(e.email || '—')}</span>
+    </div>`).join('');
+
+  modal({
+    title: 'Журнал действий',
+    body: `<div class="hint" style="margin-bottom:8px">Последние ${entries.length} событий пространства.</div>
+           <div style="max-height:52vh;overflow:auto">${rows || '<div class="hint">пока пусто</div>'}</div>`,
+    okText: 'Закрыть',
+    onOk: () => {}
+  });
+}
+
+// ------------------------------------------------------------------ hotkeys
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if (e.key === 'Escape') {
+    if ($('overlay').classList.contains('show')) return;
+    toggleMenu(false);
+    $('drawer').classList.remove('open');
+    return;
+  }
+  if (typing) return;
+  if (e.key === '/') { e.preventDefault(); $('searchInput').focus(); return; }
+  if (e.key.toLowerCase() === 'r') { e.preventDefault(); openRecordModal(); }
+});
+
+// ------------------------------------------------------------------ wiring
+$('recordBtn').onclick = openRecordModal;
+$('refreshBtn').onclick = () => loadSessions(true);
+$('searchInput').addEventListener('input', (e) => { state.q = e.target.value; renderRows(); });
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+  state.filter = c.dataset.filter;
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === c));
+  loadSessions();
+});
+$('dClose').onclick = () => { $('drawer').classList.remove('open'); state.selected = null; renderRows(); };
+$('dRerecord').onclick = () => { const s = currentSession(); openRecordModal(s ? s.id + '_r2' : ''); };
+$('dGenerate').onclick = openGenerateModal;
+$('dExecute').onclick = openExecuteModal;
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { state.tab = t.dataset.tab; renderTab(); });
+document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
+  const view = b.dataset.view;
+  if (view === 'settings') { openSettings(); return; }
+  if (view === 'audit') { openAudit(); return; }
+  if (view === 'sessions' || view === 'playbooks') { setView(view); return; }
+  if (view === 'runs') { openAllRuns(); return; }
+});
+
+// ------------------------------------------------------------------ auth
+let authMode = 'login';
+
+const AUTH_COPY = {
+  login:    { title: 'Войти в Shadow AI', sub: 'С возвращением. Войдите, чтобы продолжить.',
+              btn: 'Продолжить', sw: 'Нет аккаунта?', swBtn: 'Зарегистрироваться' },
+  register: { title: 'Создать аккаунт', sub: 'Начните работу с регламентами за пару минут.',
+              btn: 'Создать аккаунт', sw: 'Уже есть аккаунт?', swBtn: 'Войти' },
+  forgot:   { title: 'Сброс пароля', sub: 'Пришлём ссылку для восстановления на вашу почту.',
+              btn: 'Отправить ссылку', sw: 'Вспомнили пароль?', swBtn: 'Войти' },
+  reset:    { title: 'Новый пароль', sub: 'Придумайте новый пароль для аккаунта.',
+              btn: 'Сменить пароль', sw: '', swBtn: '' },
+};
+
+function showAuth(on) { $('auth').classList.toggle('show', !!on); }
+
+function togglePass() {
+  const input = $('authPass');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function applyAuthMode() {
+  const copy = AUTH_COPY[authMode] || AUTH_COPY.login;
+  const isLogin = authMode === 'login', isReg = authMode === 'register';
+  const isForgot = authMode === 'forgot', isReset = authMode === 'reset';
+
+  $('authTitle').textContent = copy.title;
+  $('authSubtitle').textContent = copy.sub;
+  $('authSubmit').innerHTML = copy.btn + ' <span class="chev-r">›</span>';
+  $('authSwitch').style.display = copy.swBtn ? 'flex' : 'none';
+  $('authSwitchText').textContent = copy.sw;
+  $('authSwitchBtn').textContent = copy.swBtn;
+
+  $('authNameField').style.display = isReg ? '' : 'none';
+  $('authEmailField').style.display = isReset ? 'none' : '';
+  $('authPassField').style.display = isForgot ? 'none' : '';
+  $('authPass2Field').style.display = isReset ? '' : 'none';
+  $('authCodeField').style.display = (state.need2fa && isLogin) ? '' : 'none';
+  $('forgotLink').style.display = (isForgot || isReset || isReg) ? 'none' : '';
+  $('authHintRow').style.display = isReg ? 'none' : 'flex';
+  $('authNote').textContent = '';
+  $('authErr').textContent = '';
+}
+
+$('authSwitchBtn').onclick = () => {
+  authMode = authMode === 'register' ? 'login' : 'register';
+  if (state.need2fa) state.need2fa = false;
+  applyAuthMode();
+};
+$('forgotLink').onclick = () => { authMode = 'forgot'; applyAuthMode(); };
+
+async function checkAuth() {
+  try {
+    const me = await api('/api/me');
+    state.me = me;
+    $('userEmail').textContent = me.user.email;
+    $('userPill').style.display = 'flex';
+    $('verifyBanner').style.display = me.email_verified ? 'none' : '';
+    renderWorkspaces();
+    showAuth(false);
+    return true;
+  } catch (e) {
+    state.me = null;
+    $('userPill').style.display = 'none';
+    showAuth(true);
+    return false;
+  }
+}
+
+async function submitAuth() {
+  const email = $('authEmail').value.trim();
+  const password = $('authPass').value;
+  const password2 = $('authPass2').value;
+  const display_name = $('authName').value.trim();
+  $('authErr').textContent = '';
+
+  if (authMode !== 'reset' && !email) { $('authErr').textContent = 'Введите email'; return; }
+  if (authMode !== 'forgot' && !password) { $('authErr').textContent = 'Введите пароль'; return; }
+  if (authMode === 'reset' && password !== password2) { $('authErr').textContent = 'Пароли не совпадают'; return; }
+
+  $('authSubmit').disabled = true;
+  try {
+    if (authMode === 'login') {
+      await api('/api/auth/login', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ email, password, code: $('authCode').value.trim() }) });
+      state.need2fa = false;
+      await boot();
+    } else if (authMode === 'register') {
+      const r = await api('/api/auth/register', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ email, password, display_name }) });
+      await boot();
+      if (r.verify_link) showVerifyLink(r.verify_link);
+      else toast('Письмо с подтверждением отправлено', 'ok');
+    } else if (authMode === 'forgot') {
+      const r = await api('/api/auth/forgot', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ email }) });
+      $('authNote').innerHTML = r.dev_link
+        ? `dev-ссылка: <a class="link" href="${r.dev_link}">сбросить пароль</a>`
+        : (r.smtp ? 'Письмо отправлено' : 'Если аккаунт есть — письмо отправлено');
+    } else if (authMode === 'reset') {
+      await api('/api/auth/reset', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ token: state.resetToken, password }) });
+      toast('Пароль изменён, войдите заново', 'ok');
+      state.resetToken = null;
+      history.replaceState({}, '', location.pathname);
+      authMode = 'login'; applyAuthMode();
+    }
+  } catch (e) {
+    if (e.code === '2fa_required') {
+      state.need2fa = true;
+      applyAuthMode();
+      $('authErr').textContent = 'Введите код из приложения-аутентификатора';
+      $('authCode').focus();
+      return;
+    }
+    $('authErr').textContent = e.message;
+  } finally {
+    $('authSubmit').disabled = false;
+  }
+}
+
+$('authSubmit').onclick = submitAuth;
+$('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
+$('authEmail').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
+$('authCode').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
+
+$('logoutBtn').onclick = async () => {
+  try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+  state.me = null; state.selected = null; state.detail = null;
+  $('drawer').classList.remove('open');
+  $('rows').innerHTML = '';
+  showAuth(true);
+};
+
+
+// ------------------------------------------------------------- workspaces
+function renderWorkspaces() {
+  const sel = $('wsSelect');
+  const list = (state.me && state.me.workspaces) || [];
+  sel.innerHTML = list.map(w =>
+    `<option value="${esc(w.id)}">${esc(w.name)}${w.plan === 'solo' ? '' : ' · team'}</option>`).join('');
+
+  if (!state.workspaceId || !list.some(w => w.id === state.workspaceId)) {
+    state.workspaceId = list[0] ? list[0].id : '';
+    localStorage.setItem('shadow_ws', state.workspaceId);
+  }
+  sel.value = state.workspaceId;
+}
+
+$('wsSelect').onchange = (e) => {
+  state.workspaceId = e.target.value;
+  localStorage.setItem('shadow_ws', state.workspaceId);
+  state.selected = null;
+  $('drawer').classList.remove('open');
+  loadSessions().catch(() => {});
+};
+
+$('wsNew').onclick = () => {
+  modal({
+    title: 'Новое пространство',
+    body: `<div class="field"><label>Название</label><input class="input" id="wsName" placeholder="Например: Закупки"></div>
+           <div class="hint">План: team. Приглашать участников можно после создания.</div>`,
+    okText: 'Создать',
+    onOk: async () => {
+      const name = $('wsName').value.trim();
+      if (!name) throw new Error('Введите название');
+      const r = await api('/api/workspaces', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name }) });
+      state.workspaceId = r.workspace.id;
+      localStorage.setItem('shadow_ws', state.workspaceId);
+      $('overlay').classList.remove('show');
+      await checkAuth();
+      await loadSessions();
+      toast('Пространство создано', 'ok');
+    }
+  });
+};
+
+// ------------------------------------------------------------- settings
+async function openSettings() {
+  const wsId = state.workspaceId;
+  if (!wsId) { toast('Нет пространства', 'err'); return; }
+
+  let members = [], invites = [], role = '';
+  try {
+    const m = await api('/api/workspaces/' + encodeURIComponent(wsId) + '/members');
+    members = m.members || []; role = m.role || '';
+    if (role === 'admin' || role === 'owner') {
+      try { invites = (await api('/api/workspaces/' + encodeURIComponent(wsId) + '/invites')).invites || []; }
+      catch (e) { invites = []; }
+    }
+  } catch (e) { toast(e.message, 'err'); return; }
+
+  const canAdmin = role === 'admin' || role === 'owner';
+  const me = state.me || {};
+  const meId = me.user ? me.user.id : '';
+  const wsName = ((me.workspaces || []).find(w => w.id === wsId) || {}).name || 'Пространство';
+
+  const memberRows = members.map(m => {
+    const editable = canAdmin && m.role !== 'owner' && m.id !== meId;
+    return `<div class="run" style="cursor:default">
+      <span>${esc(m.email)}</span>
+      <span style="display:flex;gap:8px;align-items:center">
+        ${editable ? `<select class="ws-select" style="width:auto;padding:3px 6px;font-size:11.5px"
+            onchange="wsAct('role','${esc(m.id)}', this.value)">
+            ${['viewer','member','admin'].map(r => `<option value="${r}" ${r === m.role ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>` : `<span class="badge">${esc(m.role)}</span>`}
+        ${editable ? `<button class="btn sm ghost" onclick="wsAct('remove','${esc(m.id)}')" title="Удалить">✕</button>` : ''}
+      </span>
+    </div>`;
+  }).join('');
+
+  const inviteRows = invites.map(i => `<div class="run" style="cursor:default">
+      <span>${esc(i.email)}</span>
+      <span class="badge">${esc(i.role)}${i.accepted_at ? ' · принято' : ''}</span>
+    </div>`).join('');
+
+  const twofa = me.totp_enabled
+    ? `<div class="hint">2FA включена.</div>
+       <div class="g-row" style="margin-top:8px">
+         <input class="g-input" id="twofaCode" placeholder="код" maxlength="6">
+         <button class="btn sm" onclick="twofaAct('disable')">Отключить</button>
+       </div>`
+    : `<button class="btn sm" onclick="twofaAct('setup')">Включить 2FA</button>
+       <div class="hint" id="twofaInfo" style="margin-top:8px"></div>`;
+
+  modal({
+    title: 'Пространство: ' + wsName,
+    body: `
+      <div class="kv">
+        <div class="k">Вы</div>
+        <div>${esc(me.user ? me.user.email : '')} · роль ${esc(role)}${me.email_verified ? '' : ' · <span class="badge" style="color:#ffb4b8">почта не подтверждена</span>'}</div>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);margin:12px 0 8px">Участники</div>
+      <div class="runs">${memberRows || '<div class="hint">нет участников</div>'}</div>
+      ${canAdmin ? `
+        <div style="font-size:12.5px;color:var(--muted);margin:14px 0 8px">Пригласить</div>
+        <div class="field"><input class="input" id="invEmail" placeholder="colleague@company.com"></div>
+        <div class="field"><select class="input" id="invRole">
+          <option value="member">member — пишет и запускает</option>
+          <option value="admin">admin — управляет участниками</option>
+          <option value="viewer">viewer — только смотрит</option>
+        </select></div>
+        <div class="g-row"><button class="btn sm" onclick="wsAct('invite')">Пригласить</button></div>` : ''}
+      ${inviteRows ? `<div style="font-size:12.5px;color:var(--muted);margin:14px 0 8px">Приглашения</div>
+        <div class="runs">${inviteRows}</div>` : ''}
+      <div class="thin"></div>
+      <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Безопасность</div>
+      ${twofa}
+      <div class="g-row" style="margin-top:12px">
+        <button class="btn sm ghost" onclick="logoutAll()">Выйти со всех устройств</button>
+      </div>`,
+    okText: 'Закрыть',
+    onOk: () => {}
+  });
+}
+
+async function wsAct(kind, uid, value) {
+  const wsId = state.workspaceId;
+  const json = { headers: {'Content-Type':'application/json'} };
+  try {
+    if (kind === 'role') {
+      await api(`/api/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(uid)}/role`,
+        { method: 'POST', headers: json.headers, body: JSON.stringify({ role: value }) });
+      toast('Роль изменена', 'ok');
+    } else if (kind === 'remove') {
+      if (!confirm('Удалить участника из пространства?')) return;
+      await api(`/api/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(uid)}/remove`,
+        { method: 'POST', headers: json.headers, body: '{}' });
+      toast('Участник удалён', 'ok');
+    } else if (kind === 'invite') {
+      const email = $('invEmail').value.trim();
+      if (!email) { toast('Введите email', 'err'); return; }
+      const r = await api(`/api/workspaces/${encodeURIComponent(wsId)}/invites`,
+        { method: 'POST', headers: json.headers, body: JSON.stringify({ email, role: $('invRole').value }) });
+      try { await navigator.clipboard.writeText(r.link); toast('Ссылка скопирована', 'ok'); }
+      catch (e) { toast('Ссылка: ' + r.link, ''); }
+    }
+    await checkAuth();
+    await openSettings();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function twofaAct(kind) {
+  try {
+    if (kind === 'setup') {
+      const r = await api('/api/auth/2fa/setup', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      $('twofaInfo').innerHTML = `
+        <div style="margin-bottom:6px">Секрет: <code style="font-family:var(--mono)">${esc(r.secret)}</code></div>
+        <div class="hint" style="margin-bottom:8px">Внесите его в Google Authenticator / Authy или откройте
+          <a class="link" href="${esc(r.otpauth)}">ссылку otpauth</a>.</div>
+        <div class="g-row">
+          <input class="g-input" id="twofaCode" placeholder="код" maxlength="6">
+          <button class="btn sm primary" onclick="twofaAct('enable')">Подтвердить</button>
+        </div>`;
+      return;
+    }
+    const el = $('twofaCode');
+    const code = el ? el.value.trim() : '';
+    await api('/api/auth/2fa/' + kind, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ code }) });
+    toast(kind === 'enable' ? '2FA включена' : '2FA отключена', 'ok');
+    await checkAuth();
+    await openSettings();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function logoutAll() {
+  try { await api('/api/auth/logout-all', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' }); }
+  catch (e) { toast(e.message, 'err'); }
+  location.reload();
+}
+
+async function resendVerify() {
+  try {
+    const r = await api('/api/auth/resend-verification', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+    if (r.already_verified) { toast('Почта уже подтверждена', 'ok'); await checkAuth(); return; }
+    if (r.dev_link) showVerifyLink(r.dev_link);
+    else toast('Письмо отправлено', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// dev-режим (SMTP не настроен): показываем ссылку, чтобы можно было подтвердить локально
+function showVerifyLink(link) {
+  modal({
+    title: 'Подтверждение почты',
+    body: `<div class="hint" style="margin-bottom:10px">
+             SMTP не настроен, поэтому письмо лежит в <code>web/data/outbox</code>.
+             Ссылка ниже — рабочая, ей можно подтвердить адрес сейчас.
+           </div>
+           <div class="pre" style="word-break:break-all;font-size:11.5px">${esc(link)}</div>`,
+    okText: 'Подтвердить сейчас',
+    onOk: () => { window.location.href = link; }
+  });
+}
+
+// ------------------------------------------------------------- import legacy
+async function importLegacy() {
+  try {
+    const r = await api('/api/recordings/import', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+    toast(`Импортировано: ${r.imported.length}`, 'ok');
+    await loadSessions();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function boot() {
+  const params = new URLSearchParams(location.search);
+  $('rows').innerHTML = Array(3).fill('<div class="skeleton" style="margin-bottom:2px"></div>').join('');
+  const modeParam = params.get('mode');
+  if (modeParam === 'register' || modeParam === 'forgot' || modeParam === 'login') {
+    authMode = modeParam;
+  }
+  if (params.get('reset')) {
+    state.resetToken = params.get('reset');
+    authMode = 'reset';
+    showAuth(true);
+    applyAuthMode();
+    return;
+  }
+
+  if (!(await checkAuth())) {
+    applyAuthMode();
+    return;
+  }
+
+  const verify = params.get('verify');
+  if (verify) {
+    try {
+      const r = await api('/api/auth/verify', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ token: verify }) });
+      toast('Почта подтверждена: ' + r.email, 'ok');
+    } catch (e) { toast('Подтверждение: ' + e.message, 'err'); }
+    history.replaceState({}, '', location.pathname);
+  }
+
+  const invite = params.get('invite');
+  if (invite) {
+    try {
+      await api('/api/invites/accept', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ token: invite }) });
+      toast('Вы присоединились к пространству', 'ok');
+    } catch (e) { toast('Приглашение: ' + e.message, 'err'); }
+    history.replaceState({}, '', location.pathname);
+    await checkAuth();
+  }
+
+  await loadHealth().catch(() => {});
+  await loadSessions().catch(() => {});
+
+  const m = location.hash.match(/^#session=(.+)$/);
+  if (m) loadDetail(decodeURIComponent(m[1]), true).catch(() => {});
+
+  if (params.get('view') === 'audit') setTimeout(() => openAudit(), 300);
+}
+
+boot();
+setInterval(() => { if (state.me && !state.poll) loadSessions(true).catch(() => {}); }, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+data_paths:
+  event_path: null
+  instruction_path: null
+  playbook_path: null
+
+# Choose ONE provider configuration below and copy this file to config.yaml
+# [shadow-ai patch] DeepSeek is active by default in this fork – see shadow/vendor/PATCHES.md
+
+# Azure OpenAI
+# model:
+#   provider: azure
+#   model_name: gpt-4o                    # your deployment name
+#   api_base: https://your-endpoint.openai.azure.com/openai/v1
+#   # api_version: "2025-01-01-preview"   # optional
+#   # reasoning_effort: "low"             # optional, for reasoning models
+
+# OpenAI
+# model:
+#   provider: openai
+#   model_name: gpt-4o
+#   api_key: sk-...                     # or set OPENAI_API_KEY env var
+
+# Anthropic
+# model:
+#   provider: anthropic
+#   model_name: claude-opus-4
+#   api_key: sk-ant-...                 # or set ANTHROPIC_API_KEY env var
+
+# DeepSeek (OpenAI-compatible; image input is supported on deepseek-flash only)
+model:
+  provider: deepseek
+  model_name: deepseek-flash            # deepseek-flash = text + vision; deepseek-v4-pro has no vision
+  api_base: https://api.deepseek.com    # optional, this is the default
+  api_key: null                         # or export DEEPSEEK_API_KEY (null = read the env var)
+  thinking: false                       # keep false: grounding calls use max_tokens=100
+  # reasoning_effort: high              # only used when thinking: true

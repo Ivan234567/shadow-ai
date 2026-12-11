@@ -1,0 +1,21 @@
+# зависимости Shadow AI (Python 3.11, Windows)
+
+# --- слой приложения -------------------------------------------------------
+psycopg[binary]>=3.1        # драйвер Postgres
+pgserver>=0.1               # встроенный Postgres (бинарники, без прав администратора)
+pyyaml>=6.0
+requests>=2.28
+
+# --- движок Record-and-Run (vendor) ---------------------------------------
+openai>=1.0                 # клиент DeepSeek (OpenAI-совместимый)
+pillow>=9.0
+numpy
+opencv-python
+matplotlib
+tqdm
+pynput
+pyautogui                  # ставится из sdist — нужен только setuptools
+pyperclip
+mss
+click
+rich
