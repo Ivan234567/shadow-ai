@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -101,7 +101,7 @@
   }
   .badge.ok{color:#e5e5e5;border-color:#3a3a3a;background:#161616}
   .badge.run{color:#e5e5e5;border-color:#3a3a3a;background:#141414}
-  .badge.empty{color:var(--dim)}
+  .badge.none{color:var(--dim)}
   .chev{color:var(--dim);font-size:16px}
 
   .empty{
@@ -843,7 +843,7 @@ function renderRows() {
     el.className = 'row' + (s.id === state.selected ? ' sel' : '');
     el.onclick = () => loadDetail(s.id, true);
 
-    let badge = '<span class="badge empty">запись</span>';
+    let badge = '<span class="badge none">запись</span>';
     if (s.job) badge = `<span class="badge run"><span class="dot pulse" style="background:#e5e5e5"></span>${s.job_kind === 'record' ? 'запись…' : s.job_kind === 'generate' ? 'генерация…' : 'запуск…'}</span>`;
     else if (s.archived) badge = '<span class="badge">архив</span>';
     else if (s.has_playbook) badge = '<span class="badge ok">playbook</span>';
