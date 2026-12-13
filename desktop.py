@@ -49,20 +49,37 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def _port_open(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.7):
+            return True
+    except OSError:
+        return False
+
+
 def already_running() -> bool:
+    """True, только если lock указывает на живой Shadow AI, а не на переиспользованный PID."""
     try:
         data = json.loads(LOCK_FILE.read_text(encoding="utf-8"))
         pid = int(data.get("pid"))
+        port = int(data.get("port") or 0)
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
         return False
+
     if pid == os.getpid():
         return False
+
     try:
         import psutil
 
-        return psutil.pid_exists(pid)
+        proc = psutil.Process(pid)
+        if proc.name().lower() not in ("shadowai.exe", "python.exe", "pythonw.exe"):
+            return False
     except Exception:  # noqa: BLE001
         return False
+
+    # живой экземпляр обязан слушать свой порт
+    return bool(port) and _port_open(port)
 
 
 def claim_lock(port: int) -> None:

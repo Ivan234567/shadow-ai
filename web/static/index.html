@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -2221,7 +2221,19 @@ async function importLegacy() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// авто-обновление интерфейса: сервер отдаёт отпечаток файла, клиент перезагружается сам
+let __uiVersion = null;
+async function watchUiVersion() {
+  try {
+    const r = await api('/api/ui/version');
+    if (__uiVersion && r.version !== __uiVersion) { location.reload(); return; }
+    __uiVersion = r.version;
+  } catch (e) { /* сервер перезапускается — попробуем снова */ }
+  setTimeout(watchUiVersion, 1500);
+}
+
 async function boot() {
+  watchUiVersion();
   const params = new URLSearchParams(location.search);
   $('rows').innerHTML = Array(3).fill('<div class="skeleton" style="margin-bottom:2px"></div>').join('');
   const modeParam = params.get('mode');

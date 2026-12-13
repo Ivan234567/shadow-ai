@@ -147,12 +147,37 @@ def _session_fs(sid: str) -> dict:
 
 
 
+def ui_file(rel: str) -> Path:
+    """Файл интерфейса: сначала из записываемой папки (обновление без пересборки), потом из бандла."""
+    override = app_paths.data_dir() / "web" / rel
+    return override if override.exists() else (STATIC_DIR / rel)
+
+
+def ui_version() -> str:
+    """Отпечаток интерфейса: клиент сам перезагрузится, когда файл изменится."""
+    import hashlib
+
+    parts = []
+    candidates = [ui_file("index.html")]
+    candidates += sorted((app_paths.CODE_ROOT / "web").glob("*.py"))
+    candidates += sorted((app_paths.CODE_ROOT / "web" / "runners").glob("*.py"))
+    candidates += sorted((app_paths.CODE_ROOT / "vendor" / "record-and-run" / "src").rglob("*.py"))
+    for path in candidates:
+        try:
+            st = path.stat()
+            parts.append(f"{path.name}:{int(st.st_mtime)}:{st.st_size}")
+        except OSError:
+            continue
+    return hashlib.md5("|".join(parts).encode("utf-8")).hexdigest()
+
 def _dir_mtime(session_id: str) -> float:
     """Резервная дата создания сессии: время изменения каталога."""
     try:
         return (DATA_DIR / f"session_{session_id}").stat().st_mtime
     except OSError:
         return 0.0
+
+
 def list_sessions(workspace_id: str, include_archived: bool = False) -> list:
     """Только записи, привязанные к этому воркспейсу (в локальном режиме — все папки)."""
     if not AUTH_ENABLED:
@@ -632,10 +657,14 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(parsed.query)
 
         if path in ("/", "/index.html"):
-            self.send_file(STATIC_DIR / "index.html")
+            self.send_file(ui_file("index.html"))
             return
         if path.startswith("/static/"):
-            self.send_file(STATIC_DIR / path[len("/static/"):], cache=True)
+            self.send_file(ui_file(path[len("/static/"):]), cache=True)
+            return
+
+        if path == "/api/ui/version":
+            self.send_json({"version": ui_version()})
             return
 
         if path == "/api/health":
