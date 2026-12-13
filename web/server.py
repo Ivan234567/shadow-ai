@@ -39,7 +39,8 @@ WEB_DIR = app_paths.CODE_ROOT / "web"
 SHADOW_DIR = app_paths.CODE_ROOT
 VENDOR_DIR = app_paths.CODE_ROOT / "vendor" / "record-and-run"
 # артефакты пишутся в записываемую папку (в бандле код read-only)
-DATA_DIR = (app_paths.data_dir() / "sessions") if app_paths.FROZEN else (VENDOR_DIR / "data")
+DATA_DIR = app_paths.data_dir() / "sessions"          # общая папка для dev и exe
+LEGACY_DATA_DIR = VENDOR_DIR / "data"                  # откуда переносим старые сессии
 STATIC_DIR = WEB_DIR / "static"
 RUNNERS_DIR = WEB_DIR / "runners"
 JOBS_DIR = app_paths.data_dir() / "jobs"
@@ -146,6 +147,27 @@ def _session_fs(sid: str) -> dict:
     }
 
 
+
+def migrate_legacy_sessions() -> int:
+    """Перенести сессии из старой папки проекта в общую (один раз)."""
+    import shutil
+
+    if not LEGACY_DATA_DIR.exists():
+        return 0
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    moved = 0
+    for src in LEGACY_DATA_DIR.glob("session_*"):
+        if not src.is_dir():
+            continue
+        target = DATA_DIR / src.name
+        if target.exists():
+            continue
+        try:
+            shutil.copytree(src, target, dirs_exist_ok=True)
+            moved += 1
+        except OSError:
+            continue
+    return moved
 
 def ui_file(rel: str) -> Path:
     """Файл интерфейса: сначала из записываемой папки (обновление без пересборки), потом из бандла."""
@@ -1420,6 +1442,9 @@ def start_http_server(host: str = "127.0.0.1", port: int = 8765, auth_enabled: b
 
     for d in (JOBS_DIR, STATIC_DIR, DATA_DIR):
         d.mkdir(parents=True, exist_ok=True)
+    moved = migrate_legacy_sessions()
+    if moved:
+        print(f"  sessions: перенесено из {LEGACY_DATA_DIR}: {moved}")
     db.init_db()
     job_queue.start_worker(run_from_queue)
     schedules.start_scheduler()
