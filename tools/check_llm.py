@@ -41,21 +41,30 @@ def main() -> int:
     args = parser.parse_args()
 
     config_path = Path(args.config)
-    if not config_path.exists():
+    if str(config_path) == str(DEFAULT_CONFIG):
+        # обычный путь: через конфиг приложения (учитывает desktop.json и env шлюза)
+        sys.path.insert(0, str(SHADOW_ROOT / "web"))
+        import config as app_config
+
+        config = app_config.load_raw()
+    elif not config_path.exists():
         _fail(
             f"config not found: {config_path}",
             "copy configs/config.template.yaml to configs/config.yaml and fill in the model block",
         )
+    else:
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
 
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     model_cfg = config.get("model") or {}
     provider = model_cfg.get("provider")
     if not provider:
         _fail("config has no model.provider", f"check {config_path}")
 
-    print(f"config:   {config_path}")
+    print(f"config:   {config_path if config_path.exists() else '(app config: desktop.json/env)'}")
     print(f"provider: {provider}")
     print(f"model:    {model_cfg.get('model_name')}")
+    if model_cfg.get("api_base"):
+        print(f"endpoint: {model_cfg.get('api_base')}")
 
     from src.llm.utils import model_loader  # noqa: E402  (needs sys.path above)
 

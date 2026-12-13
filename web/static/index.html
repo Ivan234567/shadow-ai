@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -340,6 +340,44 @@
     .auth-main{padding:12px 24px 10px}
   }
 
+  .pb-body .md{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+  .pb-body .pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+  .pb-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0e0e0e}
+  .pb-seg button{padding:6px 12px;font-size:12.5px;color:var(--muted)}
+  .pb-seg button.active{background:#1c1c1c;color:#fff}
+  .pb-row .badge.arch{opacity:.6}
+  .pb-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .pb-toolbar .search{width:240px;height:30px}
+  .pb-empty-result{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:9px}
+  .pb-edit{width:100%;min-height:320px;font-family:var(--mono);font-size:12px;line-height:1.55;
+    background:#0a0a0a;border:1px solid var(--line);border-radius:8px;padding:12px;color:#d8d8d8;resize:vertical}
+  /* --- playbook modal --- */
+  .modal.pb{width:min(920px,95vw);height:min(88vh,860px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+  .modal.pb .modal-head{padding:16px 20px 12px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  .modal.pb .modal-body{padding:0;flex:1 1 auto;overflow:hidden;display:flex;flex-direction:column}
+  .modal.pb .modal-foot{padding:12px 20px;border-top:1px solid var(--line);flex:0 0 auto;background:#101010}
+  .pb-head{display:flex;align-items:flex-start;gap:10px}
+  .pb-head .t{font-size:15px;font-weight:600;line-height:1.3}
+  .pb-head .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .pb-tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);flex:0 0 auto;background:#0e0e0e}
+  .pb-tab{padding:10px 12px;font-size:12.5px;color:var(--muted);border-bottom:2px solid transparent}
+  .pb-tab.active{color:#fff;border-bottom-color:#fff}
+  .pb-body{flex:1 1 auto;overflow:auto;padding:16px 20px}
+  .pb-label{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin:0 0 8px}
+  .pb-param{display:grid;grid-template-columns:220px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+  .pb-param .nm{font-size:12.5px;color:#d4d4d4;overflow:hidden;text-overflow:ellipsis}
+  .pb-param .nm code{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .pb-more{font-size:12px;color:var(--muted);margin:6px 0 14px;text-decoration:underline;text-underline-offset:2px}
+  .md{font-size:13.5px;line-height:1.65;color:#d8d8d8;max-width:760px}
+  .md h2{font-size:17px;margin:18px 0 8px;color:#fff}
+  .md h3{font-size:15px;margin:16px 0 6px;color:#f0f0f0}
+  .md h4{font-size:13.5px;margin:14px 0 4px;color:#e5e5e5}
+  .md p{margin:0 0 10px}
+  .md ul{margin:0 0 10px 18px;padding:0}
+  .md li{margin-bottom:4px}
+  .md code{font-family:var(--mono);font-size:12px;background:#161616;border:1px solid #242424;border-radius:4px;padding:1px 4px}
+  .md blockquote{border-left:2px solid #333;margin:0 0 10px;padding:2px 0 2px 12px;color:var(--muted)}
+  .md strong{color:#fff}
   .modal.wide{width:min(880px,94vw)}
   .pb-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:#0c0c0c;cursor:pointer}
   .pb-row:hover{border-color:#3a3a3a;background:#121212}
@@ -492,6 +530,15 @@
       </div>
 
       <div id="playbooksView" style="display:none">
+        <div class="pb-toolbar">
+          <input class="search" id="pbSearch" placeholder="Поиск по названию, тегам">
+          <div class="pb-seg" id="pbFilter">
+            <button data-f="all" class="active">Все</button>
+            <button data-f="published">Опубликованные</button>
+            <button data-f="draft">Черновики</button>
+          </div>
+          <span class="hint" id="pbCount"></span>
+        </div>
         <div id="playbookRows"></div>
         <div id="pbEmpty" class="empty" style="display:none">
           <h3>Пока нет регламентов</h3>
@@ -682,7 +729,8 @@ const state = { sessions: [], selected: null, detail: null, tab: 'playbook',
                 job: null, poll: null, recJob: null, recTimer: null,
                 me: null, workspaceId: localStorage.getItem('shadow_ws') || '',
                 unclaimed: [], resetToken: null, need2fa: false,
-                q: '', filter: 'all', loading: false };
+                q: '', filter: 'all', loading: false,
+                pbQuery: '', pbFilter: 'all', pbMaxSteps: 20 };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -713,9 +761,9 @@ function toast(msg, kind) {
 
 // ------------------------------------------------------------------ modal
 function modal({ title, body, okText = 'OK', onOk, wide = false }) {
+  document.querySelector('#overlay .modal').className = 'modal' + (wide ? ' wide' : '');
   $('mTitle').textContent = title;
   $('mBody').innerHTML = body;
-  document.querySelector('#overlay .modal').classList.toggle('wide', !!wide);
   $('mOk').textContent = okText;
   $('mCancel').style.display = (okText === 'Закрыть') ? 'none' : '';
   $('overlay').classList.add('show');
@@ -728,6 +776,11 @@ function modal({ title, body, okText = 'OK', onOk, wide = false }) {
   const first = $('mBody').querySelector('input,textarea');
   if (first) setTimeout(() => first.focus(), 30);
 }
+
+// закрытие кликом мимо окна
+document.getElementById('overlay').addEventListener('click', (e) => {
+  if (e.target.id === 'overlay') closeModal();
+});
 
 // ------------------------------------------------------------------ sessions
 async function loadHealth() {
@@ -1235,8 +1288,25 @@ async function loadPlaybooks() {
 
 function renderPlaybooks() {
   const rows = $('playbookRows');
-  const list = state.playbooks || [];
+  const q = (state.pbQuery || '').trim().toLowerCase();
+  const filter = state.pbFilter || 'all';
+
+  const all = state.playbooks || [];
+  const list = all.filter(pb => {
+    if (filter === 'published' && pb.status !== 'published') return false;
+    if (filter === 'draft' && pb.status === 'published') return false;
+    if (!q) return true;
+    return ((pb.name || '') + ' ' + (pb.tags || '') + ' ' + (pb.description || '')).toLowerCase().includes(q);
+  });
+
+  $('pbCount').textContent = list.length === all.length ? `${all.length} шт.` : `${list.length} из ${all.length}`;
   $('pbEmpty').style.display = list.length ? 'none' : 'block';
+  if (!list.length && all.length) {
+    rows.innerHTML = '<div class="pb-empty-result">Ничего не найдено — измените запрос или фильтр.</div>';
+    return;
+  }
+  if (!list.length) rows.innerHTML = '';
+
   rows.innerHTML = list.map(pb => `
     <div class="pb-row" onclick="openPlaybookModal('${esc(pb.id)}')">
       <div style="min-width:0">
@@ -1289,22 +1359,165 @@ async function openPlaybookModal(id) {
   catch (e) { toast(e.message, 'err'); return; }
 
   state.pb = pb;
-  const latest = pb.latest || {};
-  const params = pb.params_found || [];
+  state.pbTab = 'run';
+  state.pbPick = [];
+  state.pbShowAllParams = false;
+  state.pbSource = false;
+  renderPbModal();
+}
+
+const humanize = (s) => String(s || '')
+  .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
+  .replace(/^./, c => c.toUpperCase());
+
+function mdToHtml(text) {
+  const esc0 = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const inline = (s) => esc0(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  const out = [];
+  let listOpen = false;
+  const closeList = () => { if (listOpen) { out.push('</ul>'); listOpen = false; } };
+
+  (text || '').split(/\r?\n/).forEach(line => {
+    const raw = line.trimEnd();
+    if (!raw.trim()) { closeList(); out.push(''); return; }
+    if (/^###\s+/.test(raw)) { closeList(); out.push(`<h4>${inline(raw.replace(/^###\s+/, ''))}</h4>`); return; }
+    if (/^##\s+/.test(raw)) { closeList(); out.push(`<h3>${inline(raw.replace(/^##\s+/, ''))}</h3>`); return; }
+    if (/^#\s+/.test(raw)) { closeList(); out.push(`<h2>${inline(raw.replace(/^#\s+/, ''))}</h2>`); return; }
+    if (/^>\s?/.test(raw)) { closeList(); out.push(`<blockquote>${inline(raw.replace(/^>\s?/, ''))}</blockquote>`); return; }
+    if (/^[-*]\s+/.test(raw)) {
+      if (!listOpen) { out.push('<ul>'); listOpen = true; }
+      out.push(`<li>${inline(raw.replace(/^[-*]\s+/, ''))}</li>`);
+      return;
+    }
+    if (/^---+$/.test(raw)) { closeList(); out.push('<div class="thin" style="margin:14px 0"></div>'); return; }
+    closeList();
+    out.push(`<p>${inline(raw)}</p>`);
+  });
+  closeList();
+  return out.join('\n').replace(/(<p><\/p>)/g, '');
+}
+
+function pbParamNames() {
+  const pb = state.pb;
+  const latest = pb && pb.latest;
   let defaults = {};
-  try { defaults = JSON.parse(latest.params || '{}'); } catch (e) { defaults = {}; }
+  try { defaults = JSON.parse((latest && latest.params) || '{}'); } catch (e) { defaults = {}; }
+  const known = Object.keys(defaults).filter(k => defaults[k] !== '' && defaults[k] != null);
+  const found = (pb && pb.params_found) || [];
+  return { defaults, known, found };
+}
 
-  const paramForm = params.length
-    ? params.map(p => `<div class="param-row"><label>${esc(p)}</label>
-         <input class="input" data-param="${esc(p)}" value="${esc(defaults[p] || '')}" placeholder="значение"></div>`).join('')
-    : '<div class="hint">Параметров нет — регламент запускается как есть.</div>';
+function renderPbModal() {
+  const pb = state.pb;
+  const latest = pb.latest || {};
+  const { found } = pbParamNames();
 
-  const versions = (pb.versions || []).map(v => `
-    <div class="ver-row" data-ver="${esc(v.id)}" onclick="toggleVersion('${esc(v.id)}')">
-      <span class="v">v${v.version}</span>
-      <span style="color:var(--dim)">${esc((v.created_at || '').replace('T', ' ').slice(0, 16))}</span>
-      <span style="color:var(--dim);margin-left:auto">${esc(v.note || '')}</span>
-    </div>`).join('');
+  const head = `
+    <div class="pb-head">
+      <div style="min-width:0">
+        <div class="t">${esc(pb.name)}</div>
+        <div class="chips">
+          <span class="badge ok">v${latest.version || 0}</span>
+          <span class="badge">${pb.status === 'published' ? 'опубликован' : 'черновик'}</span>
+          <span class="badge">параметров: ${found.length}</span>
+          <span class="badge">обновлён ${esc((pb.updated_at || '').replace('T', ' ').slice(0, 16))}</span>
+        </div>
+      </div>
+    </div>`;
+
+  const tabs = `
+    <div class="pb-tabs">
+      ${[['run', 'Запуск'], ['text', 'Текст'], ['versions', 'Версии'], ['schedule', 'Расписание']]
+        .map(([k, t]) => `<button class="pb-tab ${state.pbTab === k ? 'active' : ''}" onclick="setPbTab('${k}')">${t}</button>`).join('')}
+    </div>`;
+
+  $('mTitle').textContent = '';
+  $('mBody').innerHTML = head + tabs + `<div class="pb-body" id="pbBody"></div>`;
+  document.querySelector('#overlay .modal').className = 'modal pb';
+  $('mOk').textContent = 'Закрыть';
+  $('mCancel').style.display = 'none';
+  $('overlay').classList.add('show');
+  $('mOk').onclick = closeModal;
+  $('mCancel').onclick = closeModal;
+  renderPbTab();
+}
+
+function setPbTab(tab) {
+  state.pbTab = tab;
+  document.querySelectorAll('.pb-tab').forEach(el => el.classList.toggle('active',
+    el.getAttribute('onclick') === `setPbTab('${tab}')`));
+  renderPbTab();
+}
+
+function renderPbTab() {
+  const body = $('pbBody');
+  if (!body) return;
+  const pb = state.pb;
+  const latest = pb.latest || {};
+
+  if (state.pbTab === 'run') {
+    const { defaults, known, found } = pbParamNames();
+    const all = found.length ? found : known;
+    const primary = known.length ? known : all.slice(0, 5);
+    const names = all;
+    const shown = state.pbShowAllParams ? all : primary;
+    const hidden = Math.max(0, names.length - shown.length);
+
+    const rows = shown.map(n => `
+      <div class="pb-param">
+        <div class="nm">${esc(humanize(n))}<br><code>{${esc(n)}}</code></div>
+        <input class="input" data-param="${esc(n)}" value="${esc(defaults[n] || '')}" placeholder="значение">
+      </div>`).join('');
+
+    body.innerHTML = `
+      <div class="pb-label">Параметры запуска</div>
+      ${names.length ? rows : '<div class="hint" style="margin-bottom:12px">Параметров нет — регламент запускается как есть.</div>'}
+      ${hidden ? `<div class="pb-more" onclick="state.pbShowAllParams=true;renderPbTab()">показать остальные (${hidden})</div>` : ''}
+      ${state.pbShowAllParams && names.length > primary.length ? `<div class="pb-more" onclick="state.pbShowAllParams=false;renderPbTab()">свернуть</div>` : ''}
+      <div class="g-row" style="margin:14px 0 6px;flex-wrap:wrap">
+        <input class="g-input" id="pbSteps" type="number" min="1" max="100" value="${state.pbMaxSteps || 20}" title="максимум шагов">
+        <button class="btn primary" onclick="runPlaybook()">Запустить</button>
+        ${names.length ? '<button class="btn" onclick="saveParamsDefault()">Запомнить значения</button>' : ''}
+      </div>
+      <div class="hint">Плейсхолдеры берутся из текста регламента; лишние можно оставить пустыми.</div>`;
+    return;
+  }
+
+  if (state.pbTab === 'text') {
+    body.innerHTML = `
+      <div class="pb-toolbar">
+        <div class="pb-seg">
+          <button class="${state.pbSource ? '' : 'active'}" onclick="state.pbSource=false;renderPbTab()">Читаемый</button>
+          <button class="${state.pbSource ? 'active' : ''}" onclick="state.pbSource=true;renderPbTab()">Исходник</button>
+        </div>
+        <button class="btn sm" onclick="openPlaybookEditor()">Редактировать</button>
+        <button class="btn sm ghost" onclick="copyPlaybook()">Скопировать</button>
+      </div>
+      <div class="${state.pbSource ? 'pre' : 'md'}">${state.pbSource ? esc(latest.content || '') : mdToHtml(latest.content || '')}</div>`;
+    return;
+  }
+
+  if (state.pbTab === 'versions') {
+    const versions = (pb.versions || []).map(v => `
+      <div class="ver-row ${state.pbPick.includes(v.id) ? 'sel' : ''}" onclick="toggleVersion('${esc(v.id)}')">
+        <span class="v">v${v.version}</span>
+        <span style="color:var(--dim)">${esc((v.created_at || '').replace('T', ' ').slice(0, 16))}</span>
+        <span style="color:var(--dim);margin-left:auto">${esc(v.note || '')}</span>
+      </div>`).join('');
+
+    body.innerHTML = `
+      <div class="g-row" style="margin-bottom:12px">
+        <button class="btn sm" onclick="newVersionFromSession()">Новая версия из сессии…</button>
+        <button class="btn sm ghost" onclick="togglePublish()">${pb.status === 'published' ? 'Снять с публикации' : 'Опубликовать'}</button>
+      </div>
+      <div class="pb-label">Версии — выберите две для сравнения</div>
+      ${versions || '<div class="hint">Версий нет.</div>'}
+      <div id="diffBox"></div>`;
+    return;
+  }
 
   const scheds = (pb.schedules || []).map(s => `
     <div class="sched-row">
@@ -1314,70 +1527,38 @@ async function openPlaybookModal(id) {
       <button class="btn sm danger" onclick="deleteSchedule('${esc(s.id)}')">✕</button>
     </div>`).join('');
 
-  modal({
-    title: 'Регламент · ' + pb.name,
-    wide: true,
-    body: `
-      <div class="run-stats">
-        <div class="run-stat"><div class="k">версия</div><div class="v">v${latest.version || 0}</div></div>
-        <div class="run-stat"><div class="k">параметры</div><div class="v">${params.length}</div></div>
-        <div class="run-stat"><div class="k">прогонов</div><div class="v">${(pb.runs || []).length}</div></div>
-        <div class="run-stat"><div class="k">статус</div><div class="v" style="font-size:12.5px">${pb.status === 'published' ? 'опубликован' : 'черновик'}</div></div>
-      </div>
-
-      <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Параметры запуска (${params.length})</div>
-      ${paramForm}
-      ${params.length ? '<div class="hint" style="margin:-2px 0 8px">Плейсхолдеры взяты из текста регламента; лишние можно оставить пустыми.</div>' : ''}
-      <div class="g-row" style="margin:10px 0 16px;flex-wrap:wrap">
-        <button class="btn sm primary" onclick="runPlaybook()">Запустить</button>
-        ${params.length ? '<button class="btn sm ghost" onclick="saveParamsDefault()">Запомнить значения</button>' : ''}
-        <button class="btn sm ghost" onclick="newVersionFromSession()">Новая версия из сессии…</button>
-        <button class="btn sm ghost" onclick="togglePublish()">${pb.status === 'published' ? 'Снять с публикации' : 'Опубликовать'}</button>
-      </div>
-
-      <div class="thin"></div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Текст регламента (v${latest.version || 0})</div>
-      <div class="pre" style="max-height:200px;overflow:auto;font-size:11.5px">${esc(latest.content || '')}</div>
-
-      <div class="thin"></div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Версии — выберите две для сравнения</div>
-      ${versions || '<div class="hint">нет версий</div>'}
-      <div id="diffBox"></div>
-
-      <div class="thin"></div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Расписание</div>
-      <div class="g-row" style="margin-bottom:8px">
-        <select class="input" id="schedKind" style="width:auto">
-          <option value="daily">каждый день</option>
-          <option value="hourly">каждый час</option>
-          <option value="weekly">еженедельно</option>
-        </select>
-        <input class="input" id="schedTime" value="09:00" style="width:90px">
-        <button class="btn sm" onclick="addSchedule()">Добавить</button>
-      </div>
-      ${scheds || '<div class="hint">расписаний нет</div>'}`,
-    okText: 'Закрыть',
-    onOk: () => {}
-  });
+  body.innerHTML = `
+    <div class="g-row" style="margin-bottom:12px">
+      <select class="input" id="schedKind" style="width:auto">
+        <option value="daily">каждый день</option>
+        <option value="hourly">каждый час</option>
+        <option value="weekly">еженедельно</option>
+      </select>
+      <input class="input" id="schedTime" value="09:00" style="width:90px">
+      <button class="btn sm" onclick="addSchedule()">Добавить</button>
+    </div>
+    ${scheds || '<div class="hint">Расписаний нет.</div>'}`;
 }
 
 function pbParams() {
   const out = {};
-  document.querySelectorAll('#mBody [data-param]').forEach(inp => { out[inp.dataset.param] = inp.value; });
+  document.querySelectorAll('#pbBody [data-param]').forEach(inp => { out[inp.dataset.param] = inp.value; });
   return out;
 }
 
 async function runPlaybook() {
   const pb = state.pb;
   if (!pb || !pb.latest) { toast('У регламента нет версий', 'err'); return; }
+  const steps = parseInt(($('pbSteps') || {}).value || '20', 10);
+  state.pbMaxSteps = steps;
   try {
     const r = await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/run', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ params: pbParams(), max_steps: 20 })
+      body: JSON.stringify({ params: pbParams(), max_steps: steps })
     });
     if (r.queued) { toast(`В очереди (позиция ${r.position})`, 'ok'); updateQueueBadge(); return; }
-    $('overlay').classList.remove('show');
-    watchJob(r.job_id, 'Исполнение · ' + pb.name, () => { updateQueueBadge(); });
+    closeModal();
+    watchJob(r.job_id, 'Исполнение · ' + pb.name, () => updateQueueBadge());
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -1391,6 +1572,12 @@ async function saveParamsDefault() {
     });
     toast('Значения по умолчанию сохранены', 'ok');
   } catch (e) { toast(e.message, 'err'); }
+}
+
+async function copyPlaybook() {
+  const text = (state.pb && state.pb.latest && state.pb.latest.content) || '';
+  try { await navigator.clipboard.writeText(text); toast('Текст скопирован', 'ok'); }
+  catch (e) { toast('Не удалось скопировать', 'err'); }
 }
 
 async function togglePublish() {
@@ -1409,10 +1596,10 @@ async function togglePublish() {
 async function newVersionFromSession() {
   const pb = state.pb;
   if (!pb) return;
-  const sessions = state.sessions || [];
-  if (!sessions.length) { toast('Нет сессий с playbook', 'err'); return; }
-  const options = sessions.filter(s2 => s2.has_playbook)
+  const options = (state.sessions || []).filter(s2 => s2.has_playbook)
     .map(s2 => `<option value="${esc(s2.id)}">${esc(s2.title || s2.id)}</option>`).join('');
+  if (!options) { toast('Нет сессий с playbook', 'err'); return; }
+
   modal({
     title: 'Новая версия из сессии',
     body: `<div class="field"><label>Сессия</label><select class="input" id="verSession">${options}</select></div>
@@ -1425,25 +1612,28 @@ async function newVersionFromSession() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sid, note })
       });
-      $('overlay').classList.remove('show');
       toast('Версия создана', 'ok');
-      openPlaybookModal(pb.id);
+      await openPlaybookModal(pb.id);
     }
   });
 }
 
-const verPick = [];
 async function toggleVersion(id) {
-  const idx = verPick.indexOf(id);
-  if (idx >= 0) verPick.splice(idx, 1);
-  else { verPick.push(id); if (verPick.length > 2) verPick.shift(); }
-  document.querySelectorAll('.ver-row').forEach(el => el.classList.toggle('sel', verPick.includes(el.dataset.ver)));
+  const pick = state.pbPick || (state.pbPick = []);
+  const idx = pick.indexOf(id);
+  if (idx >= 0) pick.splice(idx, 1);
+  else { pick.push(id); if (pick.length > 2) pick.shift(); }
+
+  document.querySelectorAll('.ver-row').forEach(el =>
+    el.classList.toggle('sel', pick.includes(el.dataset.ver || '')));
   const box = $('diffBox');
-  if (verPick.length < 2) { box.innerHTML = ''; return; }
+  if (!box) return;
+  if (pick.length < 2) { box.innerHTML = ''; return; }
   try {
-    const r = await api(`/api/playbooks/${encodeURIComponent(state.pb.id)}/diff?from=${encodeURIComponent(verPick[0])}&to=${encodeURIComponent(verPick[1])}`);
+    const r = await api(`/api/playbooks/${encodeURIComponent(state.pb.id)}/diff?from=${encodeURIComponent(pick[0])}&to=${encodeURIComponent(pick[1])}`);
     box.innerHTML = '<div class="diff">' + r.diff.map(line => {
-      const cls = line.startsWith('+') && !line.startsWith('+++') ? 'add' : line.startsWith('-') && !line.startsWith('---') ? 'del' : '';
+      const cls = line.startsWith('+') && !line.startsWith('+++') ? 'add'
+        : line.startsWith('-') && !line.startsWith('---') ? 'del' : '';
       return `<div class="${cls}">${esc(line)}</div>`;
     }).join('') + '</div>';
   } catch (e) { toast(e.message, 'err'); }
@@ -1458,7 +1648,7 @@ async function addSchedule() {
       body: JSON.stringify({ kind: $('schedKind').value, at_time: $('schedTime').value, params: pbParams() })
     });
     toast('Расписание добавлено', 'ok');
-    openPlaybookModal(pb.id);
+    await openPlaybookModal(pb.id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -1468,18 +1658,53 @@ async function toggleSchedule(id, enabled) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled })
     });
-    openPlaybookModal(state.pb.id);
+    await openPlaybookModal(state.pb.id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
 async function deleteSchedule(id) {
   try {
-    await api(`/api/schedules/${encodeURIComponent(id)}/delete`, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } });
-    openPlaybookModal(state.pb.id);
+    await api(`/api/schedules/${encodeURIComponent(id)}/delete`, {
+      method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' }
+    });
+    await openPlaybookModal(state.pb.id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// ------------------------------------------------------------ session actions
+function openPlaybookEditor() {
+  const pb = state.pb;
+  if (!pb || !pb.latest) return;
+  const src = pb.latest.content || '';
+  modal({
+    title: 'Редактирование регламента (новая версия)',
+    wide: true,
+    body: `<div class="hint" style="margin-bottom:8px">
+             Правка не меняет прошлые версии — создаётся v${(pb.latest.version || 0) + 1}.
+             Прошлую можно сравнить и откатить во вкладке «Версии».
+           </div>
+           <textarea class="pb-edit" id="pbEditText">${esc(src)}</textarea>
+           <div class="field" style="margin-top:10px"><label>Комментарий к версии</label>
+             <input class="input" id="pbEditNote" placeholder="что изменили и зачем"></div>`,
+    okText: 'Сохранить версию',
+    onOk: async () => {
+      const content = $('pbEditText').value;
+      if (!content.trim()) throw new Error('Текст пустой');
+      const note = ($('pbEditNote').value || '').trim() || 'правка вручную';
+      await api('/api/playbooks/' + encodeURIComponent(pb.id) + '/versions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, goal: pb.latest.goal || '', note })
+      });
+      toast('Создана новая версия', 'ok');
+      await openPlaybookModal(pb.id);
+      renderPlaybooks();
+    }
+  });
+}
+
+function closeModal() {
+  $('overlay').classList.remove('show');
+}
+
 function toggleMenu(force) {
   const m = $('dMenu');
   const on = force === undefined ? !m.classList.contains('show') : force;
@@ -1614,7 +1839,7 @@ document.addEventListener('keydown', (e) => {
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (e.key === 'Escape') {
-    if ($('overlay').classList.contains('show')) return;
+    if ($('overlay').classList.contains('show')) { closeModal(); return; }
     toggleMenu(false);
     $('drawer').classList.remove('open');
     return;
@@ -1628,6 +1853,12 @@ document.addEventListener('keydown', (e) => {
 $('recordBtn').onclick = openRecordModal;
 $('refreshBtn').onclick = () => loadSessions(true);
 $('searchInput').addEventListener('input', (e) => { state.q = e.target.value; renderRows(); });
+$('pbSearch').addEventListener('input', (e) => { state.pbQuery = e.target.value; renderPlaybooks(); });
+document.querySelectorAll('#pbFilter button').forEach(b => b.onclick = () => {
+  state.pbFilter = b.dataset.f;
+  document.querySelectorAll('#pbFilter button').forEach(x => x.classList.toggle('active', x === b));
+  renderPlaybooks();
+});
 document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
   state.filter = c.dataset.filter;
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === c));

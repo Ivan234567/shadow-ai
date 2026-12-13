@@ -32,3 +32,11 @@ web/jobs/
 
 # бэкап репозитория одним файлом
 *.bundle
+
+# артефакты сборки
+dist/
+dist-debug/
+build/
+build-debug/
+*.spec.bak
+

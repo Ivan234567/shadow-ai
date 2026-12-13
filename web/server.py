@@ -33,13 +33,16 @@ import jobqueue as job_queue
 import runs
 import schedules
 
-WEB_DIR = Path(__file__).resolve().parent
-SHADOW_DIR = WEB_DIR.parent
-VENDOR_DIR = SHADOW_DIR / "vendor" / "record-and-run"
-DATA_DIR = VENDOR_DIR / "data"
+import paths as app_paths
+
+WEB_DIR = app_paths.CODE_ROOT / "web"
+SHADOW_DIR = app_paths.CODE_ROOT
+VENDOR_DIR = app_paths.CODE_ROOT / "vendor" / "record-and-run"
+# артефакты пишутся в записываемую папку (в бандле код read-only)
+DATA_DIR = (app_paths.data_dir() / "sessions") if app_paths.FROZEN else (VENDOR_DIR / "data")
 STATIC_DIR = WEB_DIR / "static"
 RUNNERS_DIR = WEB_DIR / "runners"
-JOBS_DIR = WEB_DIR / "jobs"
+JOBS_DIR = app_paths.data_dir() / "jobs"
 CONFIG_PATH = VENDOR_DIR / "configs" / "config.yaml"
 
 PYTHON = sys.executable
@@ -1368,17 +1371,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
 
-def main() -> int:
+def start_http_server(host: str = "127.0.0.1", port: int = 8765, auth_enabled: bool = True,
+                      quiet: bool = False):
+    """Подготовить окружение и вернуть готовый (но не запущенный) HTTP-сервер.
+
+    Используется и CLI-режимом (main), и десктопной оболочкой (desktop.py).
+    """
     global AUTH_ENABLED
-
-    ap = argparse.ArgumentParser(description="Shadow AI local prototype server")
-    ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--auth", choices=["on", "off"], default="on",
-                    help="on: вход по email/паролю; off: локальный режим без логина")
-    args = ap.parse_args()
-
-    AUTH_ENABLED = args.auth == "on"
+    AUTH_ENABLED = auth_enabled
 
     for d in (JOBS_DIR, STATIC_DIR, DATA_DIR):
         d.mkdir(parents=True, exist_ok=True)
@@ -1386,13 +1386,26 @@ def main() -> int:
     job_queue.start_worker(run_from_queue)
     schedules.start_scheduler()
 
-    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"Shadow AI prototype: http://{args.host}:{args.port}")
-    print(f"  auth   : {'on' if AUTH_ENABLED else 'off (local mode)'}")
-    print(f"  db     : {db.info()}")
-    print(f"  vendor : {VENDOR_DIR}")
-    print(f"  data   : {DATA_DIR}")
-    print(f"  python : {PYTHON}")
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    if not quiet:
+        print(f"Shadow AI prototype: http://{host}:{port}")
+        print(f"  auth   : {'on' if AUTH_ENABLED else 'off (local mode)'}")
+        print(f"  db     : {db.info()}")
+        print(f"  vendor : {VENDOR_DIR}")
+        print(f"  data   : {DATA_DIR}")
+        print(f"  python : {PYTHON}")
+    return httpd
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Shadow AI local prototype server")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--auth", choices=["on", "off"], default="on",
+                    help="on: вход по email/паролю; off: локальный режим без логина")
+    args = ap.parse_args()
+
+    httpd = start_http_server(args.host, args.port, auth_enabled=(args.auth == "on"))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

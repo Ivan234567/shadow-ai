@@ -9,9 +9,13 @@ import threading
 import time
 from pathlib import Path
 
-WEB_DIR = Path(__file__).resolve().parents[1]
-VENDOR_DIR = WEB_DIR.parent / "vendor" / "record-and-run"
+import paths as app_paths
+
+WEB_DIR = app_paths.CODE_ROOT / "web"
+SHADOW_DIR = app_paths.CODE_ROOT
+VENDOR_DIR = SHADOW_DIR / "vendor" / "record-and-run"
 sys.path.insert(0, str(VENDOR_DIR))
+sys.path.insert(0, str(WEB_DIR))
 
 from src.recorder.input_listener import Listener  # noqa: E402
 

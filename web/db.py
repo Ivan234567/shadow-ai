@@ -14,7 +14,9 @@ from pathlib import Path
 
 WEB_DIR = Path(__file__).resolve().parent
 SHADOW_DIR = WEB_DIR.parent
-DSN_FILE = WEB_DIR / "data" / "db.url"
+import paths as app_paths
+
+DSN_FILE = app_paths.data_dir() / "db.url"
 
 # ВАЖНО: каталог данных Postgres нельзя держать в OneDrive — синхронизация блокирует
 # файлы и кластер падает на восстановлении. По умолчанию — локальный профиль.

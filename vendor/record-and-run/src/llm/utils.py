@@ -86,5 +86,14 @@ def model_loader(config):
             thinking=model_cfg.get("thinking", False),
             reasoning_effort=model_cfg.get("reasoning_effort"),
         )
+    # [shadow-ai patch] Shadow Gateway: ключ DeepSeek остаётся на шлюзе.
+    elif provider == "gateway":
+        from src.llm.gateway_client import GatewayClient
+
+        return GatewayClient(
+            base_url=model_cfg.get("api_base"),
+            token=model_cfg.get("api_key"),
+            model=model_name,
+        )
     else:
         raise ValueError(f"Unknown provider: {provider}")

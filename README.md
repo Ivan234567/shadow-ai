@@ -1,4 +1,4 @@
-# Shadow AI
+﻿# Shadow AI
 
 Автоматизация компьютерных задач по демонстрации: пользователь один раз показывает, как выполняется работа, — Shadow AI превращает показ в повторяемый и адаптируемый регламент и исполняет его.
 
@@ -54,3 +54,34 @@ cd vendor\record-and-run
 ## Лицензии
 
 Код upstream — MIT, Copyright (c) Microsoft Corporation. Тексты `LICENSE` и `NOTICE` сохранены в `vendor/record-and-run/`.
+
+## Десктопная версия
+
+Приложение работает как обычное окно Windows и **не содержит ключа DeepSeek**: все запросы идут через
+Shadow Gateway, который держит ключ у вас.
+
+```powershell
+# 1. шлюз (ключ только здесь)
+$env:DEEPSEEK_API_KEY="sk-..."
+py -3.11 gateway\server.py --port 8788
+
+# 2. десктопное окно (из исходников)
+py -3.11 desktop.py
+```
+
+Настройки шлюза для клиента: `web\data\desktop.json` (или `%LOCALAPPDATA%\ShadowAI\appdata\desktop.json` для exe):
+
+```json
+{"gateway_url": "http://127.0.0.1:8788", "client_token": "sk-shadow-..."}
+```
+
+### Сборка exe
+
+```powershell
+py -3.11 -m PyInstaller packaging\shadow-ai.spec --noconfirm --clean
+powershell -ExecutionPolicy Bypass -File packaging\bundle-pg.ps1      # встроенный Postgres
+powershell -ExecutionPolicy Bypass -File packaging\create-shortcut.ps1 # ярлык на рабочем столе
+```
+
+Результат: `dist\ShadowAI\ShadowAI.exe` (~275 МБ вместе с Postgres и зависимостями).
+Данные приложения: `%LOCALAPPDATA%\ShadowAI\appdata` и `%LOCALAPPDATA%\ShadowAI\pgdata`.
