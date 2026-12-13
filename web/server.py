@@ -146,6 +146,13 @@ def _session_fs(sid: str) -> dict:
     }
 
 
+
+def _dir_mtime(session_id: str) -> float:
+    """Резервная дата создания сессии: время изменения каталога."""
+    try:
+        return (DATA_DIR / f"session_{session_id}").stat().st_mtime
+    except OSError:
+        return 0.0
 def list_sessions(workspace_id: str, include_archived: bool = False) -> list:
     """Только записи, привязанные к этому воркспейсу (в локальном режиме — все папки)."""
     if not AUTH_ENABLED:
@@ -187,7 +194,9 @@ def list_sessions(workspace_id: str, include_archived: bool = False) -> list:
             "has_playbook": fs["has_playbook"],
             "has_instruction": fs["has_instruction"],
             "goal": meta.get("goal", ""),
-            "created": datetime.fromtimestamp(fs["created_ts"]).strftime("%Y-%m-%d %H:%M") if fs["created_ts"] else "",
+            "created": datetime.fromtimestamp(
+                fs["created_ts"] or (rec.get("created_ts") or 0) or _dir_mtime(sid)
+            ).strftime("%Y-%m-%d %H:%M") if (fs["created_ts"] or rec.get("created_ts") or _dir_mtime(sid)) else "",
             "created_ts": fs["created_ts"],
             "runs": fs["runs"],
             "last_run": fs["last_run"],

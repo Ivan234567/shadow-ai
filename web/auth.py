@@ -1,4 +1,4 @@
-﻿# Copyright (c) Shadow AI project.
+# Copyright (c) Shadow AI project.
 #
 # Аутентификация без внешних сервисов:
 #   * пароли — scrypt (stdlib hashlib), соль на пользователя;
