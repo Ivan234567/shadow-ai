@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -495,7 +495,7 @@
       <button class="nav-item" data-view="playbooks"><span class="ico">▤</span> Регламенты</button>
       <button class="nav-item" data-view="runs"><span class="ico">▷</span> Прогоны</button>
       <button class="nav-item" data-view="settings"><span class="ico">⚙</span> Настройки</button>
-      <button class="nav-item" data-view="audit"><span class="ico">≡</span> Журнал</button>
+      <button class="nav-item team-only" data-view="audit"><span class="ico">≡</span> Журнал</button>
     </nav>
 
     <div class="nav-sep"></div>
@@ -2032,6 +2032,7 @@ function renderWorkspaces() {
     if (row) row.style.display = solo ? 'none' : 'flex';
     document.querySelectorAll('#modeSwitch button').forEach(b =>
       b.classList.toggle('active', b.dataset.mode === (solo ? 'solo' : 'team')));
+    if (solo && state.view === 'audit') setView('sessions');
   };
   document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
     state.mode = b.dataset.mode;
@@ -2134,7 +2135,7 @@ async function openSettings() {
     body: `
       <div class="kv">
         <div class="k">Вы</div>
-        <div>${esc(me.user ? me.user.email : '')} · роль ${esc(role)}${me.email_verified ? '' : ' · <span class="badge" style="color:#ffb4b8">почта не подтверждена</span>'}</div>
+        <div>${esc(me.user ? me.user.email : '')}${state.mode === 'team' ? ' · роль ' + esc(role) : '' }${me.email_verified ? '' : ' · <span class="badge" style="color:#ffb4b8">почта не подтверждена</span>'}</div>
       </div>
       <div style="font-size:12.5px;color:var(--muted);margin:12px 0 8px">Участники</div>
       <div class="runs">${memberRows || '<div class="hint">нет участников</div>'}</div>
