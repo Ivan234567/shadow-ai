@@ -104,7 +104,9 @@ def main() -> int:
 
     webview.create_window(TITLE, url, width=1440, height=900, min_size=(1100, 700))
     try:
-        webview.start()
+        # private_mode=False + постоянный профиль: куки и localStorage переживают
+        # перезапуск приложения, поэтому вход сохраняется.
+        webview.start(private_mode=False, storage_path=str(app_paths.data_dir() / "webview"))
     finally:
         try:
             httpd.shutdown()

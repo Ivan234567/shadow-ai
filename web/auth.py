@@ -1,4 +1,4 @@
-# Copyright (c) Shadow AI project.
+﻿# Copyright (c) Shadow AI project.
 #
 # Аутентификация без внешних сервисов:
 #   * пароли — scrypt (stdlib hashlib), соль на пользователя;
@@ -25,7 +25,7 @@ _SCRYPT_R = 8
 _SCRYPT_P = 1
 _DKLEN = 32
 
-SESSION_TTL_DAYS = 30
+SESSION_TTL_DAYS = 365  # вход живёт год и продлевается при активности
 SESSION_COOKIE = "shadow_session"
 MAX_FAILED_LOGINS = 5
 FAILED_LOGIN_WINDOW_MIN = 10
@@ -116,7 +116,16 @@ def resolve_session(token: str):
     if not user:
         return None
 
-    db.execute("UPDATE auth_sessions SET last_seen_at = ? WHERE id = ?", (iso(now()), row["id"]))
+    # скользящее продление: активный пользователь не разлогинивается
+    ttl = timedelta(days=SESSION_TTL_DAYS)
+    renewed = expires - now() < ttl - timedelta(days=1)
+    if renewed:
+        db.execute(
+            "UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?",
+            (iso(now()), iso(now() + ttl), row["id"]),
+        )
+    else:
+        db.execute("UPDATE auth_sessions SET last_seen_at = ? WHERE id = ?", (iso(now()), row["id"]))
 
     rows = db.all_(
         """SELECT w.*, m.role AS member_role FROM memberships m
