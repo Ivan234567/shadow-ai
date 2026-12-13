@@ -82,6 +82,16 @@
   .mode-switch button{flex:1;padding:6px 8px;border-radius:7px;font-size:12px;color:var(--muted);transition:background .15s,color .15s}
   .mode-switch button.active{background:#26262e;color:#fff}
   body.mode-solo .team-only{display:none !important}
+  .welcome{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;
+    background:#101014;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 14px}
+  .welcome .w-title{font-size:14px;font-weight:600;margin-bottom:3px}
+  .welcome .w-sub{font-size:12.5px;color:var(--muted)}
+  .steps{display:grid;gap:10px;max-width:420px;margin:0 auto 18px;text-align:left}
+  .step{display:flex;gap:10px;align-items:flex-start}
+  .step .n{flex:0 0 22px;height:22px;border-radius:50%;border:1px solid #3a3a3a;display:flex;
+    align-items:center;justify-content:center;font-size:11px;color:#d4d4d4}
+  .step .tx{font-size:12.5px;color:var(--muted)}
+  .step .tx b{color:var(--text);font-weight:500}
   /* ---------------- sessions table ---------------- */
   .table-head,.row{
     display:grid;grid-template-columns:18px minmax(240px,1fr) 70px 78px 60px 150px 140px 18px;
@@ -525,6 +535,16 @@
 
     <div class="content">
       <div id="sessionsView">
+      <div class="welcome" id="welcomeBar" style="display:none">
+        <div class="w-t">
+          <div class="w-title">Всё готово</div>
+          <div class="w-sub">Покажите задачу один раз — агент превратит её в регламент и будет выполнять.</div>
+        </div>
+        <div class="g-row">
+          <button class="btn primary" onclick="openRecordModal()">● Записать демонстрацию</button>
+          <button class="btn ghost" onclick="hideWelcome()">Скрыть</button>
+        </div>
+      </div>
       <div class="chips" id="chips">
         <button class="chip active" data-filter="all">Все</button>
         <button class="chip" data-filter="ready">С регламентом</button>
@@ -825,7 +845,22 @@ function visibleSessions() {
   });
 }
 
+function hideWelcome() {
+  localStorage.setItem('shadow_welcome_hidden', '1');
+  const bar = $('welcomeBar');
+  if (bar) bar.style.display = 'none';
+}
+
+function syncWelcome() {
+  const bar = $('welcomeBar');
+  if (!bar) return;
+  const empty = !((state.sessions || []).length);
+  const hidden = localStorage.getItem('shadow_welcome_hidden') === '1';
+  bar.style.display = (empty && !hidden) ? 'flex' : 'none';
+}
+
 function renderRows() {
+  syncWelcome();
   const rows = $('rows');
   rows.innerHTML = '';
   const visible = visibleSessions();
@@ -837,7 +872,11 @@ function renderRows() {
       ? `<h3>Ничего не найдено</h3><p>Попробуйте другой запрос или снимите фильтр.</p>
          <button class="btn" onclick="resetSearch()">Сбросить поиск</button>`
       : `<h3>Пока нет ни одной сессии</h3>
-         <p>Запишите демонстрацию: откройте Блокнот, напечатайте текст, нажмите ESC.</p>
+         <div class="steps">
+           <div class="step"><span class="n">1</span><span class="tx"><b>Нажмите «Новая запись»</b> — включится запись экрана и действий.</span></div>
+           <div class="step"><span class="n">2</span><span class="tx"><b>Покажите задачу</b> — откройте нужную программу и сделайте всё как обычно. Остановка — ESC.</span></div>
+           <div class="step"><span class="n">3</span><span class="tx"><b>Получите регламент</b> — агент опишет шаги, а вы сможете запускать их одной кнопкой.</span></div>
+         </div>
          <button class="btn primary" onclick="openRecordModal()">● Начать запись</button>
          ${unclaimed.length ? `<div class="thin" style="margin:20px auto;max-width:320px"></div>
            <p>На диске найдено старых сессий: <b>${unclaimed.length}</b>. Их можно привязать к этому пространству.</p>
