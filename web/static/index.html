@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -82,6 +82,10 @@
   .mode-switch button{flex:1;padding:6px 8px;border-radius:7px;font-size:12px;color:var(--muted);transition:background .15s,color .15s}
   .mode-switch button.active{background:#26262e;color:#fff}
   body.mode-solo .team-only{display:none !important}
+  .rec-tips{background:#101014;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
+  .rt-title{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin-bottom:7px}
+  .rt-row{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);padding:2px 0}
+  .rt-dot{width:5px;height:5px;border-radius:50%;background:#6b6b6b;flex:0 0 auto}
   .welcome{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;
     background:#101014;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 14px}
   .welcome .w-title{font-size:14px;font-weight:600;margin-bottom:3px}
@@ -1210,8 +1214,13 @@ function openRecordModal(baseId) {
     title: 'Новая запись',
     body: `<div class="field"><label>Имя сессии</label>
              <input class="input" id="recId" value="${def}"></div>
-           <div class="hint">После старта будет 3 секунды на подготовку. Остановить — кнопка в интерфейсе или клавиша ESC.
-           Не используйте кириллицу в демонстрации: агент печатает только латиницей.</div>`,
+           <div class="rec-tips">
+             <div class="rt-title">Перед записью</div>
+             <div class="rt-row"><span class="rt-dot"></span>Один монитор, масштаб Windows — 100%</div>
+             <div class="rt-row"><span class="rt-dot"></span>Не двигайте окна и не меняйте размер шрифта</div>
+             <div class="rt-row"><span class="rt-dot"></span>Печатайте латиницей: агент умеет только её</div>
+           </div>
+           <div class="hint">После старта будет 3 секунды на подготовку. Остановить — кнопка в интерфейсе или клавиша ESC.</div>`,
     okText: 'Начать',
     onOk: async () => {
       const sid = $('recId').value.trim() || def;
