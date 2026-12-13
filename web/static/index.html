@@ -2087,6 +2087,44 @@ async function openSettings() {
   const wsId = state.workspaceId;
   if (!wsId) { toast('Нет пространства', 'err'); return; }
 
+  // личный режим: только про себя — почта, модель, 2FA, выход
+  if (state.mode !== 'team') {
+    const me = state.me || {};
+    const twofaSolo = me.totp_enabled
+      ? `<div class="hint">2FA включена.</div>
+         <div class="g-row" style="margin-top:8px">
+           <input class="g-input" id="twofaCode" placeholder="код" maxlength="6">
+           <button class="btn sm" onclick="twofaAct('disable')">Отключить</button>
+         </div>`
+      : `<button class="btn sm" onclick="twofaAct('setup')">Включить 2FA</button>
+         <div class="hint" id="twofaInfo" style="margin-top:8px"></div>`;
+
+    let health = {};
+    try { health = await api('/api/health'); } catch (e) { health = {}; }
+
+    modal({
+      title: 'Настройки',
+      body: `
+        <div class="kv">
+          <div class="k">Почта</div>
+          <div>${esc(me.user ? me.user.email : '')}${me.email_verified ? '' : ' · <span class="badge" style="color:#ffb4b8">не подтверждена</span>'}</div>
+          <div class="k">Режим</div>
+          <div>личный</div>
+          <div class="k">Модель</div>
+          <div>${esc(health.provider || '—')} · ${esc(health.model || '—')}</div>
+        </div>
+        <div class="thin"></div>
+        <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Безопасность</div>
+        ${twofaSolo}
+        <div class="g-row" style="margin-top:12px">
+          <button class="btn sm ghost" onclick="logoutAll()">Выйти со всех устройств</button>
+        </div>`,
+      okText: 'Закрыть',
+      onOk: () => {}
+    });
+    return;
+  }
+
   let members = [], invites = [], role = '';
   try {
     const m = await api('/api/workspaces/' + encodeURIComponent(wsId) + '/members');
