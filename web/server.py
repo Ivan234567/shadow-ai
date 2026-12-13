@@ -438,6 +438,9 @@ def stop_job(jid: str) -> dict:
 
 # ------------------------------------------------------------------------- runner
 def runner(name: str) -> list:
+    """В бандле раннеры запускаются тем же exe с флагом --runner."""
+    if app_paths.FROZEN:
+        return [sys.executable, "--runner", name.replace(".py", "")]
     return [PYTHON, "-u", str(RUNNERS_DIR / name)]
 
 
