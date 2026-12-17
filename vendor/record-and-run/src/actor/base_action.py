@@ -577,10 +577,11 @@ class HotKeyAction(BaseAction):
         super().__init__(thought=thought, keys=keys, **kwargs)
 
     def get_gui_code(self) -> str:
+        # [shadow-ai patch] через WinAPI: pyautogui.hotkey("win", "r") открывал Пуск
         key_content = [k.lower().replace('_', '') for k in self.process_listlike_str(self.keys.value)]
         return (
-            "import pyautogui\n"
-            f"pyautogui.hotkey({', '.join([repr(k) for k in key_content])})\n"
+            "from src.actor.keyinput import hotkey\n"
+            f"hotkey({key_content!r})\n"
         )
 
 
