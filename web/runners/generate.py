@@ -13,6 +13,7 @@ import paths as app_paths
 WEB_DIR = app_paths.CODE_ROOT / "web"
 SHADOW_DIR = app_paths.CODE_ROOT
 VENDOR_DIR = SHADOW_DIR / "vendor" / "record-and-run"
+sys.path.insert(0, str(SHADOW_DIR / "src"))
 sys.path.insert(0, str(VENDOR_DIR))
 sys.path.insert(0, str(WEB_DIR))
 
@@ -37,6 +38,21 @@ def main() -> int:
 
     print(f"session: {session_dir.name}", flush=True)
     print(f"goal   : {goal or '(нет — playbook как есть)'}", flush=True)
+
+    # If a model role is configured in the provider layer, use it instead of
+    # the legacy single-provider config. No role assigned means old behavior.
+    try:
+        from shadow_ai.features.providers import ProviderService
+        from shadow_ai.features.providers.runtime import ProviderLLM
+        provider_service = ProviderService(app_paths.data_dir())
+        if provider_service.has_role("vision"):
+            provider_llm = ProviderLLM(provider_service, "vision")
+            import src.instructor.instructor as instructor_module
+            instructor_module.model_loader = lambda _config: provider_llm
+            print(f"model  : {provider_llm.label} (role vision)", flush=True)
+    except Exception as error:
+        print(f"model  : provider setup failed: {error}", flush=True)
+        raise SystemExit(2) from error
 
     instructor = Instructor(config, overwrite=True)
 

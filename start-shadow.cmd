@@ -14,7 +14,16 @@ if not defined DEEPSEEK_API_KEY (
     echo.
 )
 
-py -3.11 -m app.cli
+REM Python: SHADOW_PY -> .venv в репозитории -> локальное окружение -> py -3.11.
+set "PYEXE="
+if defined SHADOW_PY set "PYEXE=%SHADOW_PY%"
+if not defined PYEXE if exist "%~dp0..\.venv\Scripts\python.exe" set "PYEXE=%~dp0..\.venv\Scripts\python.exe"
+if not defined PYEXE if exist "C:\ShadowAI\venv\Scripts\python.exe" set "PYEXE=C:\ShadowAI\venv\Scripts\python.exe"
+if defined PYEXE (
+    "%PYEXE%" -m app.cli
+) else (
+    py -3.11 -m app.cli
+)
 
 echo.
 echo ============================================

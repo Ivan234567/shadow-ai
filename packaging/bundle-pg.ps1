@@ -12,7 +12,24 @@ if (-not (Test-Path $dist)) {
     throw "Сборка не найдена: $dist (сначала запустите PyInstaller)"
 }
 
-$pgSrc = & py -3.11 -c "import pgserver, os; print(os.path.dirname(pgserver.__file__))"
+$python = $env:SHADOW_PY
+if (-not $python -or -not (Test-Path $python)) {
+    foreach ($candidate in @(
+        (Join-Path $root ".venv\Scripts\python.exe"),
+        "C:\ShadowAI\venv\Scripts\python.exe"
+    )) {
+        if (Test-Path $candidate) { $python = $candidate; break }
+    }
+}
+if (-not $python) {
+    $pyCmd = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyCmd) { $python = $pyCmd.Source }
+}
+if (-not $python) {
+    throw "Python venv не найден. Задайте SHADOW_PY или установите зависимости."
+}
+
+$pgSrc = & $python -c "import pgserver, os; print(os.path.dirname(pgserver.__file__))"
 if (-not $pgSrc -or -not (Test-Path $pgSrc)) {
     throw "Не найден пакет pgserver (py -3.11 -m pip install pgserver)"
 }

@@ -18,7 +18,18 @@ echo Browser will open in a second. Close this window to stop the server.
 echo.
 
 start "" /b cmd /c "timeout /t 2 >nul & start "" http://127.0.0.1:8765"
-py -3.11 -u web\server.py --port 8765 --auth on
+
+REM Python: SHADOW_PY -> .venv в репозитории -> локальное окружение -> py -3.11.
+REM (на этой машине py-лаунчера нет, Python 3.11 стоит через uv в C:\ShadowAI\venv)
+set "PYEXE="
+if defined SHADOW_PY set "PYEXE=%SHADOW_PY%"
+if not defined PYEXE if exist "%~dp0.venv\Scripts\python.exe" set "PYEXE=%~dp0.venv\Scripts\python.exe"
+if not defined PYEXE if exist "C:\ShadowAI\venv\Scripts\python.exe" set "PYEXE=C:\ShadowAI\venv\Scripts\python.exe"
+if defined PYEXE (
+    "%PYEXE%" -u web\server.py --port 8765 --auth on
+) else (
+    py -3.11 -u web\server.py --port 8765 --auth on
+)
 
 echo.
 echo ============================================

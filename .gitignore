@@ -38,5 +38,6 @@ dist/
 dist-debug/
 build/
 build-debug/
+*.egg-info/
 *.spec.bak
 

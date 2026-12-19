@@ -38,7 +38,7 @@ class LoggingPrinter:
 
     def __init__(self, log_file_path: str):
         self.terminal = sys.stdout
-        self.log_file = open(log_file_path, 'a')
+        self.log_file = open(log_file_path, 'a', encoding='utf-8', errors='replace')
         self.log_file.write(f"\n{'='*60}\n")
         self.log_file.write(f"AgentR2 Session Started: {datetime.now()}\n")
         self.log_file.write(f"{'='*60}\n\n")
@@ -758,13 +758,13 @@ Outcome:"""
             except (IOError, OSError) as e:
                 print(f"Warning: Failed to save trajectory screenshot: {e}")
 
-    def run(self, run_name: str = "default_run", max_steps: int = 50):
+    def run(self, run_name: str = "default_run", max_steps: int | None = None):
         """
         Main execution loop
 
         Args:
             run_name: Name for this run (for logging/trajectory)
-            max_steps: Maximum number of actions to take
+            max_steps: Optional maximum number of actions; None means run until Finish.
         """
         self.setup_logging(run_name)
         # Skip working directory cleanup for Windows-only execution
@@ -785,7 +785,7 @@ Outcome:"""
         self.update_screenshot()
 
         try:
-            while step_count < max_steps:
+            while max_steps is None or step_count < max_steps:
                 print(f"\n{'='*60}")
                 print(f"Step {step_count + 1}")
                 print(f"{'='*60}\n")
@@ -856,7 +856,7 @@ Outcome:"""
                 # Brief pause between actions
                 time.sleep(1)
 
-            if step_count >= max_steps:
+            if max_steps is not None and step_count >= max_steps:
                 print(f"\n[WARN] Reached maximum step limit ({max_steps})")
 
             print("\n" + "="*60)

@@ -96,6 +96,61 @@ def release_lock() -> None:
         pass
 
 
+class _DesktopBridge:
+    """Small main-page <-> HUD bridge exposed to the local WebView only."""
+
+    def __init__(self) -> None:
+        self._main_window = None
+        self._hud_window = None
+
+    def _attach_main(self, window) -> None:
+        self._main_window = window
+
+    def _attach_hud(self, window) -> None:
+        self._hud_window = window
+
+    def show_hud(self) -> bool:
+        if self._hud_window is None:
+            return False
+        try:
+            self._hud_window.show()
+            self._exclude_hud_from_capture()
+            return True
+        except Exception:  # noqa: BLE001 - the main UI must keep working without a HUD
+            return False
+
+    def _exclude_hud_from_capture(self) -> bool:
+        """Keep the always-on-top HUD out of screenshots the agent observes."""
+        try:
+            import ctypes
+            native = getattr(self._hud_window, "native", None)
+            handle = getattr(native, "Handle", None)
+            if handle is None:
+                return False
+            hwnd = int(handle.ToInt64()) if hasattr(handle, "ToInt64") else int(handle)
+            return bool(ctypes.windll.user32.SetWindowDisplayAffinity(ctypes.c_void_p(hwnd), 0x11))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def hide_hud(self) -> bool:
+        if self._hud_window is None:
+            return False
+        try:
+            self._hud_window.hide()
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def focus_main(self) -> bool:
+        if self._main_window is None:
+            return False
+        try:
+            self._main_window.show()
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+
 def main() -> int:
     import webview  # импорт после _bootstrap: раннерам GUI не нужен
 
@@ -119,7 +174,29 @@ def main() -> int:
     url = f"http://127.0.0.1:{port}/"
     print(f"desktop: {url}")
 
-    webview.create_window(TITLE, url, width=1440, height=900, min_size=(1100, 700))
+    bridge = _DesktopBridge()
+    main_window = webview.create_window(
+        TITLE, url, width=1440, height=900, min_size=(1100, 700), js_api=bridge
+    )
+    bridge._attach_main(main_window)
+    if os.environ.get("SHADOW_HUD", "1") != "0":
+        hud_window = webview.create_window(
+            "Shadow AI HUD", url + "hud", width=500, height=130,
+            resizable=False, frameless=True, easy_drag=True, on_top=True,
+            focus=False, hidden=True, background_color="#0b0b0c", js_api=bridge,
+        )
+        bridge._attach_hud(hud_window)
+
+    def _close_hud_with_main():
+        # A hidden HUD window keeps pywebview's process alive after the main
+        # window is closed. Destroy it so the next shortcut launch works.
+        try:
+            if bridge._hud_window is not None:
+                bridge._hud_window.destroy()
+        except Exception:  # noqa: BLE001
+            pass
+
+    main_window.events.closed += _close_hud_with_main
     try:
         # private_mode=False + постоянный профиль: куки и localStorage переживают
         # перезапуск приложения, поэтому вход сохраняется.

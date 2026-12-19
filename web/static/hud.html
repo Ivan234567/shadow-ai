@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow AI Live HUD</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0b0c; color: #e9e9eb; font: 12px/1.35 "Segoe UI", Arial, sans-serif; }
+  .hud { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 8px 10px; border: 1px solid #353535; border-radius: 10px; background: #0c0c0d; }
+  .top, .row { display: flex; align-items: center; gap: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #555; flex: 0 0 auto; }
+  .dot.live { background: #78e5a4; box-shadow: 0 0 7px rgba(120,229,164,.4); }
+  .dot.warn { background: #e4b15a; }
+  .dot.err { background: #e36d6d; }
+  #title { font-size: 11px; color: #8f8f95; letter-spacing: .04em; }
+  #state { font-weight: 650; }
+  #timer { font: 11px Consolas, monospace; color: #999; }
+  .spacer { flex: 1; }
+  button { font: 11px "Segoe UI", Arial, sans-serif; background: #1a1a1c; border: 1px solid #3b3b3d; color: #ddd; border-radius: 6px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: #808080; }
+  button:disabled { opacity: .38; cursor: default; }
+  button.danger { color: #ffb4b4; border-color: #5a2d2d; }
+  button.primary { color: #111; background: #f1f1f2; border-color: #fff; }
+  #prompt { flex: 1; min-width: 0; height: 30px; border: 1px solid #3a3a3c; border-radius: 6px; background: #111; color: #eee; padding: 6px 8px; font: 12px "Segoe UI", Arial, sans-serif; outline: none; }
+  #prompt:focus { border-color: #8b8b8b; }
+  #prompt:disabled { opacity: .45; }
+  #note { min-height: 12px; color: #8c8c91; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hide { padding: 4px 7px; color: #888; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="top">
+    <span class="dot" id="dot"></span>
+    <span id="title">SHADOW AI · LIVE</span>
+    <span id="state">Загрузка…</span>
+    <span id="timer"></span>
+    <span class="spacer"></span>
+    <button type="button" id="pause">Пауза</button>
+    <button type="button" id="stop" class="danger">Stop</button>
+    <button type="button" id="hide" title="Скрыть HUD">×</button>
+  </div>
+  <div class="row">
+    <input id="prompt" type="text" maxlength="2000" autocomplete="off" placeholder="Запрос агенту…" aria-label="Запрос агенту">
+    <button type="button" id="send" class="primary">Выполнить →</button>
+  </div>
+  <div id="note"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  const stateEl = document.getElementById('state');
+  const timerEl = document.getElementById('timer');
+  const dotEl = document.getElementById('dot');
+  const pauseBtn = document.getElementById('pause');
+  const stopBtn = document.getElementById('stop');
+  const sendBtn = document.getElementById('send');
+  const prompt = document.getElementById('prompt');
+  const noteEl = document.getElementById('note');
+  const hideBtn = document.getElementById('hide');
+  const labels = {idle: 'Готов', live: 'Live', recording: 'Запись', running: 'Выполняется', paused: 'Пауза', reviewing: 'Подтверждение', stopped: 'Остановлен'};
+  let live = null;
+  let busy = false;
+  let connectionLost = false;
+  let authError = false;
+
+  function workspaceHeaders() {
+    const id = localStorage.getItem('shadow_ws') || '';
+    return id ? {'X-Workspace': id} : {};
+  }
+
+  async function api(path, options) {
+    options = options || {};
+    options.headers = Object.assign({'Content-Type': 'application/json'}, workspaceHeaders(), options.headers || {});
+    const response = await fetch(path, options);
+    let data = {};
+    try { data = await response.json(); } catch (e) {}
+    if (response.status === 401) {
+      const error = new Error('Войдите в основном окне Shadow AI');
+      error.auth = true;
+      throw error;
+    }
+    if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
+    return data;
+  }
+
+  function pendingRequest() {
+    return ((live && live.requests) || []).find(r => r && (r.status === 'queued' || r.status === 'planning')) || null;
+  }
+
+  function activeExecution() {
+    return ((live && live.executions) || []).find(r => r && (r.status === 'queued' || r.status === 'running')) || null;
+  }
+
+  function formatDuration(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function updateTimer() {
+    if (!live || !live.session || !live.session.started_at || connectionLost || authError) {
+      timerEl.textContent = '';
+      return;
+    }
+    const started = Date.parse(live.session.started_at);
+    if (!isFinite(started)) { timerEl.textContent = ''; return; }
+    if (live.state === 'stopped') { timerEl.textContent = ''; return; }
+    timerEl.textContent = formatDuration(Date.now() - started);
+  }
+
+  function render() {
+    if (authError) {
+      stateEl.textContent = 'Нет входа';
+      dotEl.className = 'dot err';
+      noteEl.textContent = 'Войдите в основном окне Shadow AI';
+      pauseBtn.disabled = true; stopBtn.disabled = true; prompt.disabled = true; sendBtn.disabled = true;
+      return;
+    }
+    if (connectionLost) {
+      stateEl.textContent = 'Нет связи';
+      dotEl.className = 'dot err';
+      noteEl.textContent = 'Проверяю соединение…';
+      pauseBtn.disabled = true; stopBtn.disabled = true; prompt.disabled = true; sendBtn.disabled = true;
+      timerEl.textContent = '';
+      return;
+    }
+    if (!live) return;
+    const st = live.state || 'idle';
+    const active = ['live', 'recording', 'running', 'paused', 'reviewing'].includes(st);
+    const pending = pendingRequest();
+    const execution = activeExecution();
+    stateEl.textContent = labels[st] || st;
+    dotEl.className = 'dot ' + (st === 'live' || st === 'recording' || st === 'running' ? 'live' : (st === 'paused' || st === 'reviewing' ? 'warn' : (busy ? 'warn' : '')));
+    pauseBtn.textContent = st === 'paused' ? 'Продолжить' : 'Пауза';
+    pauseBtn.disabled = busy || !(st === 'live' || st === 'recording' || st === 'running' || st === 'paused');
+    stopBtn.disabled = busy || !(active || st === 'reviewing');
+    const canSend = !busy && st === 'live' && !pending && !execution;
+    prompt.disabled = !canSend;
+    sendBtn.disabled = !canSend;
+    let note = '';
+    if (st === 'paused') note = 'Пауза — ввод недоступен';
+    else if (st === 'reviewing') note = 'Подтвердите действие в системном окне';
+    else if (execution) note = execution.status === 'queued' ? 'Задача в очереди…' : 'Агент выполняет задачу — подтверждайте шаги локально';
+    else if (pending) note = 'Готовится план…';
+    else if (st === 'idle' || st === 'stopped') note = 'Live не активен';
+    else if (busy) note = 'Отправляю…';
+    else if (canSend) note = 'Enter — выполнить · Pause и Stop доступны';
+    noteEl.textContent = note;
+    prompt.placeholder = canSend ? 'Запрос агенту…' : 'Ввод недоступен';
+    updateTimer();
+  }
+
+  async function poll() {
+    try {
+      const data = await api('/api/live');
+      live = data.live || null;
+      connectionLost = false;
+      authError = false;
+      render();
+    } catch (e) {
+      if (e.auth) authError = true;
+      else { connectionLost = true; }
+      render();
+    }
+  }
+
+  async function action(name) {
+    if (busy) return;
+    busy = true;
+    render();
+    try {
+      const data = await api('/api/live', {method: 'POST', body: JSON.stringify({action: name})});
+      live = data.live || live;
+      connectionLost = false;
+      authError = false;
+    } catch (e) {
+      if (e.auth) authError = true;
+      else noteEl.textContent = e.message || 'Не удалось выполнить действие';
+    } finally {
+      busy = false;
+      render();
+      poll();
+    }
+  }
+
+  async function send() {
+    if (busy) return;
+    const text = String(prompt.value || '').trim();
+    if (!text) { prompt.focus(); return; }
+    busy = true;
+    render();
+    try {
+      const data = await api('/api/live/execute', {method: 'POST', body: JSON.stringify({text: text, monitor_id: null})});
+      live = data.live || live;
+      prompt.value = '';
+      connectionLost = false;
+      authError = false;
+      await poll();
+    } catch (e) {
+      if (e.auth) authError = true;
+      else noteEl.textContent = e.message || 'Не удалось запустить выполнение';
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  pauseBtn.addEventListener('click', function () {
+    if (!live) return;
+    action(live.state === 'paused' ? 'resume' : 'pause');
+  });
+  stopBtn.addEventListener('click', function () { action('stop'); });
+  sendBtn.addEventListener('click', send);
+  prompt.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      send();
+    }
+  });
+  hideBtn.addEventListener('click', function () {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.hide_hud) {
+      window.pywebview.api.hide_hud();
+    }
+  });
+  setInterval(updateTimer, 1000);
+  setInterval(poll, 1200);
+  poll();
+})();
+</script>
+</body>
+</html>

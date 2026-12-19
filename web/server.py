@@ -9,6 +9,7 @@
 #   http://127.0.0.1:8765
 
 import argparse
+import base64
 import json
 import mimetypes
 import os
@@ -20,6 +21,7 @@ import threading
 import time
 import uuid
 import zipfile
+from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +39,28 @@ import paths as app_paths
 
 WEB_DIR = app_paths.CODE_ROOT / "web"
 SHADOW_DIR = app_paths.CODE_ROOT
+SRC_DIR = SHADOW_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from shadow_ai.agent import ControlError, FakeAgent  # noqa: E402
+from shadow_ai.features.playbooks import PlaybookError, PlaybookService  # noqa: E402
+from shadow_ai.features.providers import ProviderError, ProviderService  # noqa: E402
+from shadow_ai.features.runs import RunError, RunManager  # noqa: E402
+from shadow_ai.features.live import LiveRequestError, LiveRequestService  # noqa: E402
+from shadow_ai.features.live.execution import LiveExecutionError, LiveExecutionService  # noqa: E402
+from shadow_ai.features.live.teaching import TeachingError, TeachingService  # noqa: E402
+from shadow_ai.features.live.grounding import UiaGrounder  # noqa: E402
+from shadow_ai.features.recordings import (  # noqa: E402
+    RECORDING_FORMAT,
+    RECORDING_FORMAT_VERSION,
+    RecordingSession,
+    build_preview,
+    write_recording,
+)
+from shadow_ai.platform.windows.capture import capture_display, list_displays  # noqa: E402
+from shadow_ai.platform.windows.input import InputCapture  # noqa: E402
+
 VENDOR_DIR = app_paths.CODE_ROOT / "vendor" / "record-and-run"
 # артефакты пишутся в записываемую папку (в бандле код read-only)
 DATA_DIR = app_paths.data_dir() / "sessions"          # общая папка для dev и exe
@@ -49,6 +73,389 @@ CONFIG_PATH = VENDOR_DIR / "configs" / "config.yaml"
 PYTHON = sys.executable
 JOBS = {}
 LOCK = threading.Lock()
+LIVE_AGENTS = {}
+LIVE_LOCK = threading.Lock()
+LIVE_OP_LOCK = threading.RLock()
+
+
+def live_agent(workspace_id):
+    """Один новый контроллер Live на рабочее пространство (пока FakeAgent)."""
+    with LIVE_LOCK:
+        agent = LIVE_AGENTS.get(workspace_id)
+        if agent is None:
+            agent = FakeAgent()
+            LIVE_AGENTS[workspace_id] = agent
+        return agent
+
+
+def live_view(workspace_id, snapshot=None):
+    snap = snapshot or live_agent(workspace_id).snapshot()
+    session = snap.session
+    review = snap.review
+    return {
+        "state": snap.state.value,
+        "revision": snap.revision,
+        "session": None if session is None else {
+            "id": session.id,
+            "kind": session.kind.value,
+            "started_at": session.started_at.isoformat(),
+        },
+        "review": None if review is None else {
+            "id": review.id,
+            "summary": review.summary,
+        },
+        "requests": LIVE_REQUEST_SERVICE.list(workspace_id),
+        "executions": LIVE_EXECUTION_SERVICE.list(workspace_id),
+        "teaching": TEACHING_SERVICE.get(workspace_id),
+    }
+
+
+# ---- короткая диагностика ввода: только память, максимум 20 секунд
+INPUT_CHECK_SECONDS = 20.0
+INPUT_CHECK_EVENTS = 200
+INPUT_CHECK = {
+    "capture": None,
+    "events": deque(maxlen=INPUT_CHECK_EVENTS),
+    "deadline": 0.0,
+    "timer": None,
+    "error": None,
+}
+INPUT_CHECK_LOCK = threading.Lock()
+
+RECORDINGS_DIR = app_paths.data_dir() / "recordings"
+PROVIDER_SERVICE = ProviderService(app_paths.data_dir())
+PLAYBOOK_SERVICE = PlaybookService(app_paths.data_dir() / "v2", RECORDINGS_DIR, PROVIDER_SERVICE)
+RUN_MANAGER = RunManager(app_paths.data_dir() / "v2", PLAYBOOK_SERVICE)
+LIVE_REQUEST_SERVICE = LiveRequestService(app_paths.data_dir() / "v2", PROVIDER_SERVICE)
+LIVE_EXECUTION_SERVICE = LiveExecutionService(
+    app_paths.data_dir() / "v2", PROVIDER_SERVICE, live_agent, grounder=UiaGrounder()
+)
+TEACHING_SERVICE = TeachingService(app_paths.data_dir() / "v2")
+ACTIVE_RECORDING = {
+    "session": None,
+    "id": "",
+    "title": "",
+    "workspace_id": "",
+    "created_by": "",
+    "started_at_ns": 0,
+    "started_wall_ns": 0,
+}
+ACTIVE_RECORDING_LOCK = threading.Lock()
+
+
+def exact_recording_active() -> bool:
+    with ACTIVE_RECORDING_LOCK:
+        session = ACTIVE_RECORDING["session"]
+        return bool(session is not None and session.is_recording)
+
+
+def _legacy_action_busy() -> bool:
+    with LOCK:
+        running = any(
+            job.get("status") == "running" and job.get("kind") in ("record", "execute")
+            for job in JOBS.values()
+        )
+    return running or bool(job_queue.is_busy()) or RUN_MANAGER.is_active()
+
+
+def active_recording_payload() -> dict:
+    with ACTIVE_RECORDING_LOCK:
+        session = ACTIVE_RECORDING["session"]
+        if session is None:
+            return {"active": False}
+        return {
+            "active": True,
+            "recording": {
+                "id": ACTIVE_RECORDING["id"],
+                "title": ACTIVE_RECORDING["title"],
+                "workspace_id": ACTIVE_RECORDING["workspace_id"],
+                "started_at_ns": ACTIVE_RECORDING["started_at_ns"],
+                "started_wall_ns": ACTIVE_RECORDING["started_wall_ns"],
+                "started_at_utc": datetime.fromtimestamp(
+                    ACTIVE_RECORDING["started_wall_ns"] / 1_000_000_000
+                ).isoformat(timespec="seconds"),
+            },
+        }
+
+
+def recording_summary(data, artifacts) -> dict:
+    manifest = artifacts.manifest
+    return {
+        "id": data.recording_id,
+        "title": data.title or data.recording_id,
+        "path": str(artifacts.directory),
+        "format": manifest["format"],
+        "version": manifest["version"],
+        "duration_ms": manifest["duration_ms"],
+        "events": len(data.events),
+        "frames": len(data.frames),
+        "observations": len(data.observations),
+        "display": data.display.to_dict(),
+        "workspace_id": data.workspace_id,
+        "frame_interval_ms": round(data.frame_interval_ns / 1_000_000, 3),
+        "after_delay_ms": round(data.after_delay_ns / 1_000_000, 3),
+        "files": manifest["files"],
+    }
+
+
+def capture_payload(result) -> dict:
+    return {
+        "monitor_id": result.display.id,
+        "width": result.width,
+        "height": result.height,
+        "cursor": None if result.cursor is None else {
+            "x": result.cursor.x,
+            "y": result.cursor.y,
+        },
+        "png_base64": base64.b64encode(result.png).decode("ascii"),
+    }
+
+
+def _recording_dir(recording_id: str):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", recording_id) or recording_id in ("active", "start", "stop", "check"):
+        return None
+    path = RECORDINGS_DIR / recording_id
+    try:
+        resolved = path.resolve()
+        resolved.relative_to(RECORDINGS_DIR.resolve())
+    except (OSError, ValueError):
+        return None
+    return resolved if resolved.is_dir() else None
+
+
+def _recording_manifest(recording_id: str):
+    path = _recording_dir(recording_id)
+    if path is None:
+        return None, None
+    try:
+        manifest = json.loads(read_text(path / "manifest.json") or "{}")
+    except (json.JSONDecodeError, OSError):
+        return None, None
+    if manifest.get("format") != RECORDING_FORMAT or manifest.get("version") != RECORDING_FORMAT_VERSION:
+        return None, None
+    return path, manifest
+
+
+def _recording_started_timestamp(manifest: dict) -> float | None:
+    value = manifest.get("started_at_utc")
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def list_exact_recordings(workspace_id: str) -> list[dict]:
+    if not RECORDINGS_DIR.is_dir():
+        return []
+    result = []
+    for path in RECORDINGS_DIR.iterdir():
+        path, manifest = _recording_manifest(path.name)
+        if path is None or manifest.get("workspace_id") != workspace_id:
+            continue
+        started_ts = _recording_started_timestamp(manifest)
+        if started_ts is None:
+            continue
+        counts = manifest.get("counts") or {}
+        result.append({
+            "id": manifest.get("recording_id") or path.name,
+            "title": manifest.get("title") or path.name,
+            "created_ts": started_ts,
+            "created": datetime.fromtimestamp(started_ts).strftime("%Y-%m-%d %H:%M"),
+            "duration_ms": manifest.get("duration_ms", 0),
+            "events": counts.get("events", 0),
+            "frames": counts.get("frames", 0),
+            "observations": counts.get("observations", 0),
+            "display": manifest.get("display"),
+            "path": str(path),
+            "format": manifest.get("format"),
+            "version": manifest.get("version"),
+        })
+    result.sort(key=lambda item: item["created_ts"], reverse=True)
+    return result
+
+
+def recording_detail(recording_id: str, workspace_id: str) -> dict | None:
+    path, manifest = _recording_manifest(recording_id)
+    if path is None or manifest.get("workspace_id") != workspace_id:
+        return None
+    try:
+        events = {}
+        for line in read_text(path / "events.jsonl").splitlines():
+            event = json.loads(line)
+            events[event.get("sequence")] = event
+        observations = []
+        for line in read_text(path / "observations.jsonl").splitlines():
+            observation = json.loads(line)
+            if observation.get("kind") == "mouse_move":
+                continue
+            observations.append({
+                "id": observation.get("id"),
+                "kind": observation.get("kind"),
+                "offset_ms": round(
+                    max(0, observation.get("timestamp_ns", 0) - manifest.get("started_monotonic_ns", 0)) / 1_000_000,
+                    1,
+                ),
+                "event": events.get(observation.get("event_sequence")),
+                "before_frame": observation.get("before_frame_id"),
+                "after_frame": observation.get("after_frame_id"),
+            })
+        observations = observations[-300:]
+        frames = []
+        for line in read_text(path / "frames.jsonl").splitlines():
+            frame = json.loads(line)
+            frames.append({
+                "id": frame.get("id"),
+                "offset_ms": round(
+                    max(0, frame.get("timestamp_ns", 0) - manifest.get("started_monotonic_ns", 0)) / 1_000_000,
+                    1,
+                ),
+                "width": frame.get("width"),
+                "height": frame.get("height"),
+            })
+    except (json.JSONDecodeError, OSError, TypeError, ValueError):
+        return None
+    started_ts = _recording_started_timestamp(manifest)
+    return {
+        "kind": "recording_v2",
+        "id": manifest.get("recording_id") or path.name,
+        "title": manifest.get("title") or path.name,
+        "format": manifest.get("format"),
+        "version": manifest.get("version"),
+        "created": datetime.fromtimestamp(started_ts).strftime("%Y-%m-%d %H:%M") if started_ts else "",
+        "path": str(path),
+        "duration_ms": manifest.get("duration_ms", 0),
+        "display": manifest.get("display"),
+        "counts": manifest.get("counts") or {},
+        "frame_interval_ms": manifest.get("frame_interval_ms", 0),
+        "after_delay_ms": manifest.get("after_delay_ms", 0),
+        "observations": observations,
+        "frames": frames,
+    }
+
+
+def start_exact_recording(title, display_id, workspace_id, created_by):
+    if _legacy_action_busy():
+        raise RuntimeError("Сейчас идёт старая запись или прогон")
+    stop_input_check()
+    with ACTIVE_RECORDING_LOCK:
+        if ACTIVE_RECORDING["session"] is not None:
+            raise RuntimeError("Запись уже идёт")
+        recording = RecordingSession(
+            display_id=display_id,
+            title=title,
+            workspace_id=workspace_id,
+            created_by=created_by,
+        )
+        recording.start()
+        ACTIVE_RECORDING.update(
+            session=recording,
+            id=recording.recording_id,
+            title=title,
+            workspace_id=workspace_id,
+            created_by=created_by,
+            started_at_ns=recording.started_at_ns,
+            started_wall_ns=recording.started_wall_ns,
+        )
+        return {
+            "ok": True,
+            "recording": {
+                "id": recording.recording_id,
+                "title": title,
+                "workspace_id": workspace_id,
+                "started_at_ns": recording.started_at_ns,
+                "started_wall_ns": recording.started_wall_ns,
+            },
+        }
+
+
+def stop_exact_recording():
+    with ACTIVE_RECORDING_LOCK:
+        recording = ACTIVE_RECORDING["session"]
+        if recording is None:
+            raise RuntimeError("Запись не идёт")
+        try:
+            data = recording.stop()
+        finally:
+            ACTIVE_RECORDING.update(
+                session=None,
+                id="",
+                title="",
+                workspace_id="",
+                created_by="",
+                started_at_ns=0,
+                started_wall_ns=0,
+            )
+    artifacts = write_recording(data, RECORDINGS_DIR)
+    return {
+        "ok": True,
+        "recording": recording_summary(data, artifacts),
+        "preview": build_preview(data),
+    }
+
+
+def _record_input_event(event):
+    with INPUT_CHECK_LOCK:
+        INPUT_CHECK["events"].append(event)
+
+
+def input_check_snapshot():
+    with INPUT_CHECK_LOCK:
+        capture = INPUT_CHECK["capture"]
+        active = bool(capture is not None and capture.is_running)
+        deadline = INPUT_CHECK["deadline"]
+        events = [event.to_dict() for event in INPUT_CHECK["events"]]
+        error = INPUT_CHECK["error"]
+    remaining = max(0.0, deadline - time.monotonic()) if active else 0.0
+    return {
+        "active": active,
+        "remaining_seconds": round(remaining, 1),
+        "duration_seconds": INPUT_CHECK_SECONDS,
+        "events": events,
+        "error": error,
+    }
+
+
+def stop_input_check():
+    with INPUT_CHECK_LOCK:
+        capture = INPUT_CHECK["capture"]
+        timer = INPUT_CHECK["timer"]
+        INPUT_CHECK["capture"] = None
+        INPUT_CHECK["timer"] = None
+        INPUT_CHECK["deadline"] = 0.0
+        if timer is not None:
+            timer.cancel()
+    if capture is not None:
+        try:
+            capture.stop()
+        except Exception as error:  # noqa: BLE001 — диагностика не должна ронять сервер
+            with INPUT_CHECK_LOCK:
+                INPUT_CHECK["error"] = str(error)
+
+
+def start_input_check():
+    stop_input_check()
+    with INPUT_CHECK_LOCK:
+        INPUT_CHECK["events"] = deque(maxlen=INPUT_CHECK_EVENTS)
+        INPUT_CHECK["error"] = None
+        INPUT_CHECK["deadline"] = time.monotonic() + INPUT_CHECK_SECONDS
+        INPUT_CHECK["capture"] = None
+        INPUT_CHECK["timer"] = None
+    capture = InputCapture(_record_input_event)
+    try:
+        capture.start()
+    except Exception:
+        with INPUT_CHECK_LOCK:
+            INPUT_CHECK["deadline"] = 0.0
+        raise
+    timer = threading.Timer(INPUT_CHECK_SECONDS, stop_input_check)
+    timer.daemon = True
+    with INPUT_CHECK_LOCK:
+        INPUT_CHECK["capture"] = capture
+        INPUT_CHECK["timer"] = timer
+    timer.start()
+    return input_check_snapshot()
 
 # --auth off: локальный режим без логина (для отладки и демо на одной машине)
 AUTH_ENABLED = True
@@ -445,6 +852,8 @@ def runner(name: str) -> list:
 
 
 def start_recording(session_id: str, workspace_id: str, user_id: str) -> dict:
+    if RUN_MANAGER.is_active():
+        return {"error": "Сейчас идёт новый прогон"}
     sid = session_id or f"rec_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     d = session_dir(sid)
     d.mkdir(parents=True, exist_ok=True)
@@ -507,6 +916,8 @@ def start_generate(sid: str, goal: str, workspace_id: str) -> dict:
 def start_execute(sid: str, max_steps: int, workspace_id: str,
                   playbook_text: str = "", goal_override: str = "",
                   playbook_id: str = "", version_id: str = "", params: dict = None) -> dict:
+    if RUN_MANAGER.is_active():
+        return {"error": "Сейчас идёт новый прогон"}
     if not has_access(workspace_id, sid):
         return {"error": "сессия не найдена в этом пространстве"}
     d = session_dir(sid)
@@ -684,8 +1095,11 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self.send_file(ui_file("index.html"))
             return
+        if path in ("/hud", "/hud.html"):
+            self.send_file(ui_file("hud.html"))
+            return
         if path.startswith("/static/"):
-            self.send_file(ui_file(path[len("/static/"):]), cache=True)
+            self.send_file(ui_file(path[len("/static/"):]), cache=os.environ.get("SHADOW_DEV") != "1")
             return
 
         if path == "/api/ui/version":
@@ -695,12 +1109,23 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             cfg = load_config()
             model = cfg.get("model") or {}
+            provider_name = model.get("provider")
+            model_name = model.get("model_name")
+            key_present = bool(os.environ.get("DEEPSEEK_API_KEY"))
+            try:
+                selected = PROVIDER_SERVICE.selected_summary("vision")
+                if selected:
+                    provider_name = selected["provider_label"]
+                    model_name = selected["model"]
+                    key_present = selected["has_key"]
+            except ProviderError:
+                pass
             self.send_json(
                 {
                     "ok": True,
-                    "provider": model.get("provider"),
-                    "model": model.get("model_name"),
-                    "key_present": bool(os.environ.get("DEEPSEEK_API_KEY")),
+                    "provider": provider_name,
+                    "model": model_name,
+                    "key_present": key_present,
                     "data_dir": str(DATA_DIR),
                     "time": now_iso(),
                 }
@@ -733,6 +1158,149 @@ class Handler(BaseHTTPRequestHandler):
         # ---- всё остальное требует авторизации
         session = self.require_auth()
         if not session:
+            return
+
+        if path == "/api/live":
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            with LIVE_OP_LOCK:
+                payload_live = live_view(ws["id"])
+            self.send_json({"live": payload_live})
+            return
+
+        if path == "/api/agent/session":
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            self.send_json({"session": TEACHING_SERVICE.get(ws["id"])})
+            return
+
+        if path == "/api/providers":
+            if not self.active_workspace(session, minimum="viewer"):
+                return
+            try:
+                self.send_json(PROVIDER_SERVICE.public_config())
+            except ProviderError as error:
+                self.send_json({"error": str(error)}, 500)
+            return
+
+        if path == "/api/v2/playbooks":
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            self.send_json({"playbooks": PLAYBOOK_SERVICE.list(ws["id"])})
+            return
+
+        m = re.match(r"^/api/v2/playbooks/([^/]+)/diff$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            try:
+                self.send_json({
+                    "diff": PLAYBOOK_SERVICE.diff_versions(
+                        ws["id"], m.group(1),
+                        (query.get("from") or [""])[0],
+                        (query.get("to") or [""])[0],
+                    )
+                })
+            except PlaybookError as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/playbooks/([^/]+)$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            record = PLAYBOOK_SERVICE.get(ws["id"], m.group(1))
+            if record is None:
+                self.send_json({"error": "регламент не найден"}, 404)
+            else:
+                self.send_json(record)
+            return
+
+        if path == "/api/v2/runs":
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            self.send_json({"runs": RUN_MANAGER.list(ws["id"])})
+            return
+
+        m = re.match(r"^/api/v2/runs/([^/]+)/evidence/([^/]+)$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            evidence = RUN_MANAGER.evidence_path(ws["id"], m.group(1), m.group(2))
+            if evidence is None:
+                self.send_json({"error": "кадр не найден"}, 404)
+            else:
+                self.send_file(evidence, cache=True)
+            return
+
+        m = re.match(r"^/api/v2/runs/([^/]+)$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            record = RUN_MANAGER.get(ws["id"], m.group(1))
+            if record is None:
+                self.send_json({"error": "прогон не найден"}, 404)
+            else:
+                self.send_json(record)
+            return
+
+        if path == "/api/recordings/active":
+            self.send_json(active_recording_payload())
+            return
+
+        if path == "/api/recordings":
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            self.send_json({"recordings": list_exact_recordings(ws["id"])})
+            return
+
+        m_frame = re.match(r"^/api/recordings/([^/]+)/frame/([^/]+)$", path)
+        if m_frame:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            recording_id, frame_id = m_frame.group(1), m_frame.group(2)
+            recording_path, manifest = _recording_manifest(recording_id)
+            if (
+                recording_path is None
+                or manifest.get("workspace_id") != ws["id"]
+                or not re.fullmatch(r"frame-[0-9]{1,9}", frame_id)
+            ):
+                self.send_json({"error": "not found"}, 404)
+                return
+            frame_path = recording_path / "frames" / f"{frame_id}.png"
+            if not frame_path.is_file():
+                self.send_json({"error": "not found"}, 404)
+                return
+            self.send_file(frame_path, cache=True)
+            return
+
+        m_recording = re.match(r"^/api/recordings/([^/]+)$", path)
+        if m_recording:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            detail = recording_detail(m_recording.group(1), ws["id"])
+            if detail is None:
+                self.send_json({"error": "запись не найдена"}, 404)
+                return
+            self.send_json(detail)
+            return
+
+        if path == "/api/input/check":
+            ws = self.active_workspace(session, minimum="admin")
+            if not ws:
+                return
+            self.send_json(input_check_snapshot())
             return
 
         if path == "/api/sessions":
@@ -1054,6 +1622,496 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         user_id = session["user"]["id"]
+
+        if path == "/api/capture/check":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            try:
+                displays = list_displays()
+                result = capture_display(body.get("monitor_id") or None)
+            except Exception as error:  # noqa: BLE001 — показать причину в локальной диагностике
+                self.send_json(
+                    {"error": f"Не удалось проверить захват: {error}", "detail": str(error)},
+                    500,
+                )
+                return
+            self.send_json({
+                "ok": True,
+                "monitors": [display.to_dict() for display in displays],
+                "capture": capture_payload(result),
+            })
+            return
+
+        if path == "/api/capture/preview":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            try:
+                result = capture_display(body.get("monitor_id") or None)
+            except Exception as error:  # noqa: BLE001 — вернуть причину локальному предпросмотру
+                self.send_json({"error": f"Не удалось получить кадр: {error}"}, 500)
+                return
+            self.send_json({"ok": True, "capture": capture_payload(result)})
+            return
+
+        if path == "/api/input/check":
+            ws = self.active_workspace(session, minimum="admin")
+            if not ws:
+                return
+            action = body.get("action")
+            if action == "start":
+                if exact_recording_active():
+                    self.send_json({"error": "Сейчас идёт запись"}, 409)
+                    return
+                try:
+                    payload = start_input_check()
+                except Exception as error:  # noqa: BLE001 — вернуть причину локальной диагностике
+                    self.send_json(
+                        {"error": f"Не удалось запустить проверку ввода: {error}"},
+                        500,
+                    )
+                    return
+                self.send_json(payload)
+                return
+            if action == "stop":
+                stop_input_check()
+                self.send_json(input_check_snapshot())
+                return
+            self.send_json({"error": "неизвестное действие"}, 400)
+            return
+
+        if path == "/api/recordings/start":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            title = str(body.get("title") or "").strip()[:120]
+            if not title:
+                title = "Запись " + datetime.now().strftime("%d.%m %H:%M")
+            try:
+                payload = start_exact_recording(
+                    title,
+                    body.get("display_id") or None,
+                    ws["id"],
+                    user_id,
+                )
+            except Exception as error:  # noqa: BLE001 — вернуть понятную причину в UI
+                self.send_json({"error": str(error)}, 409)
+                return
+            self.send_json(payload)
+            return
+
+        if path == "/api/recordings/stop":
+            try:
+                payload = stop_exact_recording()
+            except Exception as error:  # noqa: BLE001 — вернуть понятную причину в UI
+                self.send_json({"error": str(error)}, 409)
+                return
+            self.send_json(payload)
+            return
+
+        if path == "/api/live/execute":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            raw_text = body.get("text")
+            if not isinstance(raw_text, str):
+                self.send_json(
+                    {"error": "Текст запроса должен быть строкой", "live": live_view(ws["id"])},
+                    400,
+                )
+                return
+            text = raw_text.strip()
+            if not text:
+                self.send_json(
+                    {"error": "Введите текст запроса", "live": live_view(ws["id"])},
+                    400,
+                )
+                return
+            if len(text) > 2000:
+                self.send_json(
+                    {
+                        "error": "Текст запроса не должен превышать 2000 символов",
+                        "live": live_view(ws["id"]),
+                    },
+                    400,
+                )
+                return
+            monitor_id = body.get("monitor_id") or None
+            with LIVE_OP_LOCK:
+                agent = live_agent(ws["id"])
+                snap = agent.snapshot()
+                state_name = snap.state.value
+                if state_name not in ("idle", "live", "stopped"):
+                    state_ru = {
+                        "paused": "Пауза",
+                        "reviewing": "Нужно подтверждение",
+                        "recording": "Идёт запись",
+                        "running": "Выполняется",
+                    }.get(state_name, state_name)
+                    self.send_json(
+                        {
+                            "error": "Live-выполнение доступно в состоянии «Готов» или «Live». Сейчас: " + state_ru,
+                            "live": live_view(ws["id"], snap),
+                        },
+                        409,
+                    )
+                    return
+                pending_step = TEACHING_SERVICE.get(ws["id"]).get("pending")
+                if pending_step:
+                    pending_id = pending_step.get("execution_id")
+                    pending_record = next(
+                        (
+                            item
+                            for item in LIVE_EXECUTION_SERVICE.list(ws["id"])
+                            if item.get("id") == pending_id
+                        ),
+                        None,
+                    )
+                    pending_status = (pending_record or {}).get("status") or ""
+                    if pending_status in ("queued", "running"):
+                        self.send_json(
+                            {
+                                "error": "Предыдущий шаг ещё выполняется — дождитесь результата или остановите его",
+                                "live": live_view(ws["id"], snap),
+                            },
+                            409,
+                        )
+                        return
+                    if pending_status == "done":
+                        self.send_json(
+                            {
+                                "error": "Сначала примите или исправьте предыдущий шаг",
+                                "live": live_view(ws["id"], snap),
+                            },
+                            409,
+                        )
+                        return
+                    # Failed/stopped/ cancelled attempt (or a lost history record)
+                    # must not lock the composer forever. A new request replaces it.
+                    try:
+                        TEACHING_SERVICE.dismiss(ws["id"], pending_id)
+                    except TeachingError as error:
+                        self.send_json(
+                            {"error": str(error), "live": live_view(ws["id"], snap)}, 400
+                        )
+                        return
+                if any(
+                    item.get("status") in ("queued", "planning")
+                    for item in LIVE_REQUEST_SERVICE.list(ws["id"])
+                ):
+                    self.send_json(
+                        {
+                            "error": "Сейчас готовится план другого Live-запроса",
+                            "live": live_view(ws["id"], snap),
+                        },
+                        409,
+                    )
+                    return
+                if any(
+                    item.get("status") in ("queued", "running")
+                    for item in LIVE_EXECUTION_SERVICE.list(ws["id"])
+                ):
+                    self.send_json(
+                        {
+                            "error": "В этом рабочем пространстве уже выполняется Live-задача",
+                            "live": live_view(ws["id"], snap),
+                        },
+                        409,
+                    )
+                    return
+                try:
+                    if state_name == "idle":
+                        snap = agent.start_live()
+                    elif state_name == "stopped":
+                        snap = agent.reset()
+                        snap = agent.start_live()
+                    execution = LIVE_EXECUTION_SERVICE.start(
+                        ws["id"],
+                        text,
+                        created_by=session["user"]["id"],
+                        monitor_id=monitor_id,
+                        prompt=TEACHING_SERVICE.prompt_for(ws["id"], text),
+                    )
+                    TEACHING_SERVICE.set_pending(ws["id"], execution["id"], text)
+                except LiveExecutionError as error:
+                    if state_name in ("idle", "stopped"):
+                        try:
+                            agent.stop()
+                            agent.reset()
+                        except ControlError:
+                            pass
+                    self.send_json({"error": str(error), "live": live_view(ws["id"])}, 400)
+                    return
+                except TeachingError as error:
+                    try:
+                        LIVE_EXECUTION_SERVICE.stop_active(ws["id"], "Учебная сессия не сохранилась")
+                    except Exception:
+                        pass
+                    self.send_json({"error": str(error), "live": live_view(ws["id"])}, 400)
+                    return
+                except ControlError as error:
+                    self.send_json(
+                        {"error": str(error), "code": error.code.value, "live": live_view(ws["id"])},
+                        409,
+                    )
+                    return
+                response_live = live_view(ws["id"], agent.snapshot())
+            self.send_json({"ok": True, "live": response_live, "execution": execution})
+            return
+
+        if path == "/api/live/request":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            raw_text = body.get("text")
+            if not isinstance(raw_text, str):
+                self.send_json(
+                    {"error": "Текст запроса должен быть строкой", "live": live_view(ws["id"])},
+                    400,
+                )
+                return
+            text = raw_text.strip()
+            if not text:
+                self.send_json(
+                    {"error": "Введите текст запроса", "live": live_view(ws["id"])},
+                    400,
+                )
+                return
+            if len(text) > 2000:
+                self.send_json(
+                    {
+                        "error": "Текст запроса не должен превышать 2000 символов",
+                        "live": live_view(ws["id"]),
+                    },
+                    400,
+                )
+                return
+            monitor_id = body.get("monitor_id") or None
+            with LIVE_OP_LOCK:
+                agent = live_agent(ws["id"])
+                snap = agent.snapshot()
+                state_name = snap.state.value
+                if state_name not in ("idle", "live", "stopped"):
+                    state_ru = {
+                        "paused": "Пауза",
+                        "reviewing": "Нужно подтверждение",
+                        "recording": "Идёт запись",
+                        "running": "Выполняется",
+                    }.get(state_name, state_name)
+                    self.send_json(
+                        {
+                            "error": "Live-запросы доступны в состоянии «Готов» или «Live». Сейчас: " + state_ru,
+                            "live": live_view(ws["id"], snap),
+                        },
+                        409,
+                    )
+                    return
+                pending = any(
+                    item.get("status") in ("queued", "planning")
+                    for item in LIVE_REQUEST_SERVICE.list(ws["id"])
+                )
+                if pending:
+                    self.send_json(
+                        {
+                            "error": "В этом рабочем пространстве уже есть активный запрос Live",
+                            "live": live_view(ws["id"], snap),
+                        },
+                        400,
+                    )
+                    return
+                if any(
+                    item.get("status") in ("queued", "running")
+                    for item in LIVE_EXECUTION_SERVICE.list(ws["id"])
+                ):
+                    self.send_json(
+                        {
+                            "error": "Сейчас уже выполняется Live-задача",
+                            "live": live_view(ws["id"], snap),
+                        },
+                        409,
+                    )
+                    return
+                try:
+                    if state_name == "idle":
+                        snap = agent.start_live()
+                    elif state_name == "stopped":
+                        snap = agent.reset()
+                        snap = agent.start_live()
+                    record = LIVE_REQUEST_SERVICE.submit(
+                        ws["id"],
+                        text,
+                        created_by=session["user"]["id"],
+                        monitor_id=monitor_id,
+                    )
+                except LiveRequestError as error:
+                    if state_name in ("idle", "stopped"):
+                        try:
+                            agent.stop()
+                            agent.reset()
+                        except ControlError:
+                            pass
+                    self.send_json({"error": str(error), "live": live_view(ws["id"])}, 400)
+                    return
+                except ControlError as error:
+                    self.send_json(
+                        {"error": str(error), "code": error.code.value, "live": live_view(ws["id"])},
+                        409,
+                    )
+                    return
+                response_live = live_view(ws["id"], agent.snapshot())
+            self.send_json({"ok": True, "live": response_live, "request": record})
+            return
+
+        if path == "/api/agent/session/start":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            with LIVE_OP_LOCK:
+                if any(
+                    item.get("status") in ("queued", "running")
+                    for item in LIVE_EXECUTION_SERVICE.list(ws["id"])
+                ):
+                    self.send_json({"error": "Сначала дождитесь завершения текущего шага"}, 409)
+                    return
+                try:
+                    session_data = TEACHING_SERVICE.start(ws["id"], str(body.get("goal") or ""))
+                except TeachingError as error:
+                    self.send_json({"error": str(error)}, 400)
+                    return
+                self.send_json({"ok": True, "session": session_data, "live": live_view(ws["id"])})
+            return
+
+        if path == "/api/agent/session/accept":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            execution_id = str(body.get("execution_id") or "")
+            if not execution_id:
+                self.send_json({"error": "Нужен execution_id"}, 400)
+                return
+            with LIVE_OP_LOCK:
+                execution = next(
+                    (item for item in LIVE_EXECUTION_SERVICE.list(ws["id"])
+                     if item.get("id") == execution_id),
+                    None,
+                )
+                if execution is None:
+                    self.send_json({"error": "Прогон шага не найден"}, 404)
+                    return
+                try:
+                    session_data = TEACHING_SERVICE.accept(ws["id"], execution_id, execution)
+                except TeachingError as error:
+                    self.send_json({"error": str(error)}, 400)
+                    return
+                self.send_json({"ok": True, "session": session_data, "live": live_view(ws["id"])})
+            return
+
+        if path == "/api/agent/session/dismiss":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            try:
+                session_data = TEACHING_SERVICE.dismiss(
+                    ws["id"], str(body.get("execution_id") or "") or None
+                )
+            except TeachingError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json({"ok": True, "session": session_data, "live": live_view(ws["id"])})
+            return
+
+        if path == "/api/agent/session/remove-step":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            step_id = str(body.get("step_id") or "")
+            if not step_id:
+                self.send_json({"error": "Нужен step_id"}, 400)
+                return
+            try:
+                session_data = TEACHING_SERVICE.remove_step(ws["id"], step_id)
+            except TeachingError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json({"ok": True, "session": session_data, "live": live_view(ws["id"])})
+            return
+
+        if path == "/api/agent/session/playbook":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            with LIVE_OP_LOCK:
+                if TEACHING_SERVICE.get(ws["id"]).get("pending"):
+                    self.send_json({"error": "Сначала примите или исправьте текущий шаг"}, 409)
+                    return
+                title = str(body.get("title") or "").strip()
+                goal = str(body.get("goal") or "").strip()
+                try:
+                    content = TEACHING_SERVICE.playbook_content(ws["id"], goal)
+                    record = PLAYBOOK_SERVICE.create_from_steps(
+                        ws["id"],
+                        title or (content.get("goal") or "Регламент из обучения")[:200],
+                        content.get("goal") or "",
+                        content.get("steps") or [],
+                        session["user"]["id"],
+                    )
+                except (TeachingError, PlaybookError, ValueError) as error:
+                    self.send_json({"error": str(error)}, 400)
+                    return
+                try:
+                    TEACHING_SERVICE.start(ws["id"], "")
+                except TeachingError:
+                    pass
+                self.send_json({"ok": True, "playbook": record, "live": live_view(ws["id"])})
+            return
+
+        if path == "/api/live":
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            action = body.get("action")
+            with LIVE_OP_LOCK:
+                agent = live_agent(ws["id"])
+                try:
+                    if action == "start":
+                        snap = agent.start_live()
+                    elif action == "pause":
+                        snap = agent.pause()
+                    elif action == "resume":
+                        snap = agent.resume()
+                    elif action == "stop":
+                        snap = agent.stop()
+                        try:
+                            LIVE_REQUEST_SERVICE.cancel_pending(ws["id"], "Сеанс остановлен")
+                        except Exception:
+                            pass
+                        try:
+                            LIVE_EXECUTION_SERVICE.stop_active(ws["id"], "Сеанс остановлен")
+                        except Exception:
+                            pass
+                    elif action == "reset":
+                        snap = agent.reset()
+                        try:
+                            LIVE_REQUEST_SERVICE.cancel_pending(ws["id"], "Сеанс сброшен")
+                        except Exception:
+                            pass
+                        try:
+                            LIVE_EXECUTION_SERVICE.stop_active(ws["id"], "Сеанс сброшен")
+                        except Exception:
+                            pass
+                    else:
+                        self.send_json({"error": "неизвестное действие Live"}, 400)
+                        return
+                except ControlError as error:
+                    self.send_json(
+                        {"error": str(error), "code": error.code.value, "live": live_view(ws["id"])},
+                        409,
+                    )
+                    return
+                payload_live = live_view(ws["id"], snap)
+            self.send_json({"live": payload_live})
+            return
 
         if path == "/api/auth/logout-all":
             auth.revoke_all_sessions(user_id)
@@ -1396,6 +2454,9 @@ class Handler(BaseHTTPRequestHandler):
             ws = self.active_workspace(session, minimum="member")
             if not ws:
                 return
+            if exact_recording_active():
+                self.send_json({"error": "Сейчас идёт точная запись", "code": "recording_active"}, 409)
+                return
             self.send_json(start_recording(body.get("session_id", ""), ws["id"], session["user"]["id"]))
             return
         if path == "/api/record/stop":
@@ -1404,6 +2465,170 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_json(stop_recording(body.get("session_id", ""), ws["id"]))
             return
+        if path.startswith("/api/providers/"):
+            if not self.active_workspace(session, minimum="admin"):
+                return
+            try:
+                if path == "/api/providers/save-profile":
+                    profile = PROVIDER_SERVICE.save_profile(
+                        profile_id=(body.get("id") or "").strip() or None,
+                        label=str(body.get("label") or ""),
+                        kind=str(body.get("kind") or ""),
+                        base_url=str(body.get("base_url") or ""),
+                        default_model=str(body.get("default_model") or ""),
+                        api_key=body.get("api_key"),
+                        clear_key=bool(body.get("clear_key")),
+                    )
+                    self.send_json({"ok": True, "profile": profile})
+                    return
+                if path == "/api/providers/delete-profile":
+                    PROVIDER_SERVICE.delete_profile(str(body.get("id") or ""))
+                    self.send_json({"ok": True})
+                    return
+                if path == "/api/providers/test":
+                    models = PROVIDER_SERVICE.test_profile(str(body.get("profile_id") or ""))
+                    self.send_json({"ok": True, "models": models})
+                    return
+                if path == "/api/providers/role":
+                    cfg = PROVIDER_SERVICE.set_role(
+                        str(body.get("role") or ""),
+                        str(body.get("provider_id") or ""),
+                        str(body.get("model") or ""),
+                        fallbacks=body.get("fallbacks") if "fallbacks" in body else None,
+                    )
+                    self.send_json({"ok": True, "config": cfg})
+                    return
+            except ProviderError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json({"error": "not found"}, 404)
+            return
+
+        m = re.match(r"^/api/v2/recordings/([^/]+)/playbook$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            try:
+                record = PLAYBOOK_SERVICE.generate_from_recording(
+                    m.group(1), ws["id"], session["user"]["id"], title=str(body.get("title") or "")
+                )
+                self.send_json({"ok": True, "playbook": record})
+            except (PlaybookError, ProviderError, ValueError) as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/playbooks/([^/]+)/versions$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            content = body.get("content") if isinstance(body.get("content"), dict) else body
+            try:
+                record = PLAYBOOK_SERVICE.add_version(
+                    ws["id"], m.group(1), content,
+                    note=str(body.get("note") or ""),
+                    created_by=session["user"]["id"],
+                )
+                self.send_json({"ok": True, "playbook": record})
+            except (PlaybookError, ValueError) as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/playbooks/([^/]+)/status$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            try:
+                record = PLAYBOOK_SERVICE.set_status(ws["id"], m.group(1), str(body.get("status") or ""))
+                self.send_json({"ok": True, "playbook": record})
+            except PlaybookError as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/playbooks/([^/]+)/render$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            try:
+                values = body.get("values") if isinstance(body.get("values"), dict) else {}
+                self.send_json({
+                    "content": PLAYBOOK_SERVICE.render(
+                        ws["id"], m.group(1),
+                        str(body.get("version_id") or "") or None,
+                        values,
+                    )
+                })
+            except PlaybookError as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/playbooks/([^/]+)/run$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            if exact_recording_active():
+                self.send_json({"error": "Сейчас идёт точная запись"}, 409)
+                return
+            if _legacy_action_busy():
+                self.send_json({"error": "Сейчас идёт другой прогон или запись"}, 409)
+                return
+            stop_input_check()
+            try:
+                record = RUN_MANAGER.start(
+                    ws["id"], m.group(1),
+                    version_id=str(body.get("version_id") or "") or None,
+                    params=body.get("params") if isinstance(body.get("params"), dict) else {},
+                    created_by=session["user"]["id"],
+                    max_steps=body.get("max_steps"),
+                    timeout_seconds=body.get("timeout_seconds"),
+                )
+                self.send_json({"ok": True, "run": record})
+            except RunError as error:
+                self.send_json({"error": str(error)}, 409)
+            except (PlaybookError, ProviderError, ValueError) as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/runs/([^/]+)/confirm$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="member")
+            if not ws:
+                return
+            approved = body.get("approved")
+            if not isinstance(approved, bool):
+                self.send_json({"error": "approved должен быть true или false"}, 400)
+                return
+            try:
+                RUN_MANAGER.confirm(
+                    ws["id"], m.group(1), str(body.get("request_id") or ""),
+                    approved, session["user"]["id"],
+                )
+                self.send_json({"ok": True})
+            except RunError as error:
+                self.send_json({"error": str(error)}, 400)
+            return
+
+        m = re.match(r"^/api/v2/runs/([^/]+)/stop$", path)
+        if m:
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            stopped = RUN_MANAGER.request_stop(m.group(1), session["user"]["id"])
+            self.send_json({"ok": True, "stop_requested": stopped})
+            return
+
+        if path == "/api/v2/stop":
+            ws = self.active_workspace(session, minimum="viewer")
+            if not ws:
+                return
+            count = RUN_MANAGER.stop_active(session["user"]["id"])
+            self.send_json({"ok": True, "stopping": count})
+            return
+
         if path == "/api/generate":
             ws = self.active_workspace(session, minimum="member")
             if not ws:
@@ -1413,6 +2638,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/execute":
             ws = self.active_workspace(session, minimum="member")
             if not ws:
+                return
+            if exact_recording_active():
+                self.send_json({"error": "Сейчас идёт точная запись", "code": "recording_active"}, 409)
                 return
             try:
                 steps = int(body.get("max_steps", 20))

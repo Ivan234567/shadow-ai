@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -28,8 +28,29 @@
 
   /* ---------------- sidebar ---------------- */
   .sidebar{
+    position:fixed;left:0;top:0;bottom:0;z-index:35;
     width:236px;flex:0 0 236px;background:var(--panel);border-right:1px solid var(--line);
     display:flex;flex-direction:column;padding:14px 10px;
+    transform:translateX(calc(-100% + 7px));
+    transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease;
+    will-change:transform;
+  }
+  .sidebar:hover,.sidebar:has(:focus-visible){
+    transform:translateX(0);
+    box-shadow:24px 0 64px rgba(0,0,0,.62);
+  }
+  .sidebar::after{
+    content:"";position:absolute;right:2px;top:50%;width:3px;height:58px;border-radius:3px;
+    background:#3b3b3b;transform:translateY(-50%);pointer-events:none;
+    transition:opacity .15s ease,background .15s ease;
+  }
+  .sidebar:hover::after,.sidebar:has(:focus-visible)::after{opacity:0}
+  @media (hover:none){
+    .sidebar{position:static;flex:0 0 auto;transform:none;transition:none;box-shadow:none}
+    .sidebar::after{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .sidebar{transition:none}
   }
   .brand{display:flex;align-items:center;gap:9px;padding:4px 8px 16px}
   .brand-mark{
@@ -201,16 +222,17 @@
   /* ---------------- modal ---------------- */
   .overlay{
     position:fixed;inset:0;background:rgba(5,5,8,.66);display:none;align-items:center;justify-content:center;z-index:60;
-    backdrop-filter:blur(2px);
+    backdrop-filter:blur(2px);padding:16px;
   }
   .overlay.show{display:flex}
   .modal{
-    width:min(520px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);
+    display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;
     box-shadow:0 30px 70px rgba(0,0,0,.6);overflow:hidden;
   }
-  .modal-head{padding:16px 18px 0;font-weight:600}
-  .modal-body{padding:14px 18px}
-  .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px 16px}
+  .modal-head{padding:16px 18px 0;font-weight:600;flex:0 0 auto}
+  .modal-body{padding:14px 18px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+  .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px 16px;flex:0 0 auto}
   .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
   .field label{font-size:12px;color:var(--muted)}
   .input,textarea.input{
@@ -478,7 +500,558 @@
   }
   .banner:hover{background:#1c1c1c}
 
+  /* ---------------- live ---------------- */
+  .live-wrap{max-width:1180px;margin:0 auto;padding:14px 0 40px}
+  .live-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:16px}
+  .live-kicker{margin-bottom:5px;color:var(--dim);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+  .live-title{font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.5px;margin:0 0 6px}
+  .live-sub{color:var(--muted);font-size:12.5px;line-height:1.5;max-width:620px}
+  .live-head-side{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .live-engine{white-space:nowrap;color:var(--dim);font-size:10.5px;border:1px solid var(--line);border-radius:20px;padding:3px 8px}
+  .live-connection{margin:0 0 12px;padding:9px 12px;border:1px solid #5a2525;border-radius:9px;background:#130b0b;color:#ffc2c2;font-size:12px}
+  .live-connection[hidden]{display:none}
+  .live-grid{display:grid;grid-template-columns:minmax(0,1fr) 302px;gap:14px;align-items:start}
+  .live-main,.live-side{min-width:0;display:flex;flex-direction:column;gap:12px}
+  .live-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .live-status-card{padding:18px 20px 16px}
+  .live-state-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+  .live-state-line{display:flex;align-items:center;gap:14px;min-width:0}
+  .live-state-text{min-width:0}
+  .live-orb{width:48px;height:48px;flex:0 0 48px;border:1px solid #333;border-radius:50%;position:relative;background:#0f0f0f}
+  .live-orb::before{content:"";position:absolute;inset:15px;border-radius:50%;background:#777;transition:background .18s,box-shadow .18s}
+  .live-orb[data-state="live"]::before,.live-orb[data-state="running"]::before{background:#f5f5f5;box-shadow:0 0 0 6px rgba(255,255,255,.08);animation:pulse 1.5s infinite}
+  .live-orb[data-state="recording"]::before{background:#ffb4b4;animation:pulse 1.5s infinite}
+  .live-orb[data-state="paused"]::before,.live-orb[data-state="reviewing"]::before{background:#b9b9b9}
+  .live-orb[data-state="stopped"]::before{background:#444}
+  .live-orb[data-state="offline"]::before{background:#6d3333}
+  .live-state{font-size:21px;font-weight:600;letter-spacing:-.3px;line-height:1.2}
+  .live-state-row .hint{margin-top:4px}
+  .live-elapsed{flex:0 0 auto;text-align:right;min-width:88px}
+  .live-elapsed b{display:block;font-family:var(--mono);font-size:24px;font-weight:500;letter-spacing:-.04em;line-height:1.1}
+  .live-elapsed span{display:block;margin-top:4px;color:var(--dim);font-size:10px;letter-spacing:.02em}
+  .live-elapsed.is-empty b{color:var(--dim)}
+  .live-feed{position:relative;margin-top:14px;min-height:228px;padding:20px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#080808}
+  .live-feed[data-variant="live"]{background:radial-gradient(ellipse at 50% 40%,#131313 0%,#080808 65%)}
+  .live-feed[data-variant="review"]{border-color:#51442a;background:#0d0b08}
+  .live-feed[data-variant="offline"]{border-color:#5a2525;background:#0d0808}
+  .live-feed[data-variant="offline"] .live-feed-title{color:#ffb4b4}
+  .live-feed[data-variant="offline"] .live-feed-symbol{color:#a66}
+  .live-feed-art{width:66px;height:66px;margin-bottom:13px;position:relative;display:grid;place-items:center;border:1px solid #2c2c2c;border-radius:50%}
+  .live-feed-art::before{content:"";position:absolute;inset:9px;border:1px solid #1c1c1c;border-radius:50%}
+  .live-feed-symbol{position:relative;z-index:1;font-size:23px;line-height:1;color:#d6d6d6}
+  .live-feed[data-variant="live"] .live-feed-art::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:1px solid #383838;animation:liveRing 2.2s ease-out infinite}
+  .live-feed[data-variant="review"] .live-feed-symbol{color:var(--warn)}
+  .live-feed-title{font-size:16px;font-weight:600;letter-spacing:-.2px;line-height:1.3}
+  .live-feed[data-variant="review"] .live-feed-title{color:var(--warn)}
+  .live-feed-text{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.55;max-width:500px}
+  .live-feed-quote{margin-top:10px;padding:8px 12px;border-left:2px solid #6c552a;color:#e4d6bf;font-size:12px;line-height:1.5;text-align:left;max-width:520px}
+  .live-feed-tags{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .live-tag{color:var(--dim);font-size:10px;border:1px solid var(--line);border-radius:20px;padding:2px 7px}
+  .live-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;min-height:38px}
+  .live-controls .btn{padding:9px 15px;min-height:38px;font-size:12.5px;border-radius:10px}
+  .live-controls .btn.primary{background:#f5f5f5;border-color:#f5f5f5;color:#0b0b0b;font-weight:600}
+  .live-controls .btn.primary:hover{background:#fff}
+  .live-controls .btn.danger,.live-card .btn.danger{color:#ffb4b4;border-color:#5a2525;background:#1b0c0c}
+  .live-controls .btn.danger:hover,.live-card .btn.danger:hover{background:#2a1010;border-color:#8a3333}
+  .live-controls .btn[disabled]{opacity:.4;cursor:not-allowed}
+  .live-control-hint{margin-top:9px;color:var(--dim);font-size:11.5px;line-height:1.5}
+  .live-meta-card{padding:12px 14px}
+  .live-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .live-meta .item{min-width:0;border:1px solid var(--line);border-radius:8px;background:#090909;padding:9px 11px}
+  .live-meta .k{display:block;margin-bottom:4px;color:var(--dim);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+  .live-meta .v{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-size:12px;font-family:var(--mono)}
+  .live-meta-empty{grid-column:1/-1;padding:11px 12px;border:1px dashed var(--line);border-radius:8px;color:var(--dim);font-size:11.5px;text-align:center}
+  .live-side-card{padding:16px 17px}
+  .live-side .panel-title{margin-bottom:10px}
+  .live-rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .live-rules li{color:var(--muted);font-size:11.5px;line-height:1.5;padding-left:11px;position:relative}
+  .live-rules li::before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;border-radius:50%;background:#777}
+  .live-rules b{color:var(--text);font-weight:600}
+  .live-demo-box{padding:13px 15px;border:1px dashed #303030;border-radius:10px;background:#080808}
+  .live-demo-box h3{margin:0 0 6px;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .live-demo-box p{margin:0;color:var(--dim);font-size:10.5px;line-height:1.55}
+  .live-rev{color:var(--dim);font-family:var(--mono);font-size:10px}
+  .live-events{display:flex;flex-direction:column;gap:0;max-height:260px;overflow:auto}
+  .live-event{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:11.5px;line-height:1.4;color:var(--muted)}
+  .live-event:first-child{border-top:0;padding-top:0}
+  .live-event time{flex:0 0 auto;min-width:53px;color:var(--dim);font-family:var(--mono);font-size:10px;padding-top:1px}
+  .live-events-empty{color:var(--dim);font-size:11px;line-height:1.5;padding:2px 0}
+  .live-note{margin-top:15px;padding-top:12px;border-top:1px solid var(--line);color:var(--dim);font-size:11px;line-height:1.5}
+  .live-feed[data-variant="review"] .live-feed-text{color:#b9aa92}
+  .side-foot .pill{min-width:0}
+  .side-foot .pill #llmText,.side-foot .pill #srvText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @keyframes liveRing{0%{transform:scale(.86);opacity:.85}75%,100%{transform:scale(1.2);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.live-orb::before,.live-feed-art::after{animation:none !important}}
+  .nav-item[data-view="live"].is-live::after{content:"";width:6px;height:6px;flex:0 0 6px;margin-left:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(183,245,205,.08)}
+  @media (max-width:1040px){.live-grid{grid-template-columns:minmax(0,1fr) 280px}}
+  @media (max-width:880px){.live-grid{grid-template-columns:1fr}.live-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.live-demo-box{grid-column:1/-1}.live-head{flex-direction:column}.live-head-side{justify-content:flex-start}}
+  @media (max-width:600px){.live-status-card{padding:14px 14px}.live-state-row{flex-direction:column;gap:10px}.live-elapsed{text-align:left}.live-elapsed b{font-size:21px}.live-meta{grid-template-columns:1fr 1fr}.live-side{grid-template-columns:1fr}.live-feed{min-height:190px;padding:16px 14px}.live-controls .btn{flex:1 1 auto}.live-head-side{justify-content:flex-start}}
 
+  /* ---------------- capture diagnostics ---------------- */
+  .capture-diag{margin-top:10px}
+  .cap-mons{display:grid;gap:6px}
+  .cap-mon{border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:8px 10px;min-width:0}
+  .cap-name{font-size:12.5px;overflow-wrap:anywhere}
+  .cap-meta{color:var(--muted);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+  .capture-shot{display:block;width:auto;max-width:100%;max-height:360px;object-fit:contain;margin:10px auto 0;border:1px solid var(--line);border-radius:8px;background:#000}
+  .diag-input{flex:1 1 220px;width:auto;min-width:0}
+
+  /* ---------------- input diagnostics ---------------- */
+  .input-status{margin-top:8px;color:var(--muted);font-size:11.5px}
+  .input-events{max-height:220px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:#050505}
+  .input-ev{display:grid;grid-template-columns:84px 104px minmax(0,1fr);gap:8px;padding:5px 8px;border-bottom:1px solid #151515;font-family:var(--mono);font-size:11px;line-height:1.35}
+  .input-ev:last-child{border-bottom:none}
+  .input-ev.injected{background:#160f10}
+  .input-ev .ie-time{color:var(--dim);white-space:nowrap}
+  .input-ev .ie-kind{color:var(--muted);white-space:nowrap}
+  .input-ev .ie-detail{color:var(--text);word-break:break-word}
+  .inev-inj{color:#ffb4b4;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase}
+  .input-empty{padding:14px;color:var(--dim);font-size:11.5px;text-align:center}
+
+  /* ---------------- recording diagnostics ---------------- */
+  .rec-summary{display:grid;gap:4px;margin-top:10px}
+  .rec-summary .hint{margin:0}
+  .rec-path{font-family:var(--mono);font-size:10.5px;color:var(--dim);word-break:break-all;margin-top:2px}
+  .rec-timeline{display:grid;gap:8px;margin-top:10px}
+  .rec-obs{border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:8px}
+  .rec-obs-head{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;color:var(--muted);font-family:var(--mono);font-size:11px}
+  .rec-frames{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rec-frames figure{margin:0}
+  .rec-frames figcaption{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:3px}
+  .rec-shot{display:block;width:100%;max-height:180px;object-fit:contain;background:#000;border:1px solid #1c1c1c;border-radius:6px}
+  .rec-note{color:var(--dim);font-size:11px;margin-top:8px}
+
+  @media (max-width:560px){
+    .input-ev{grid-template-columns:1fr;gap:2px}
+    .input-ev .ie-detail{grid-column:1/-1}
+    .rec-frames{grid-template-columns:1fr}
+    .diag-input{flex-basis:100%}
+  }
+  @media (max-height:640px){
+    .capture-shot{max-height:170px}
+    .rec-shot{max-height:110px}
+    .input-events{max-height:150px}
+    .live-wrap{padding-top:8px}
+  }
+  @media (max-width:1180px){
+    .sidebar{width:200px;flex-basis:200px}
+    .topbar{padding:0 14px;gap:8px}
+    .topbar .search{width:180px}
+    .content{padding:16px 14px 32px}
+    .table-head,.row{grid-template-columns:18px minmax(190px,1fr) 60px 68px 48px 120px 112px 18px;gap:8px}
+  }
+  @media (max-width:1040px){
+    .sidebar{width:180px;flex-basis:180px;padding:12px 8px}
+    .brand{padding:2px 6px 12px}
+    .topbar{padding:0 10px;gap:6px}
+    .topbar h1{font-size:14px}
+    .topbar .crumb{display:none}
+    .topbar .search{width:140px}
+    .content{padding:14px 10px 28px}
+    .table-head,.row{grid-template-columns:18px minmax(150px,1fr) 52px 58px 44px 100px 100px 18px;gap:6px;padding:0 8px}
+    .drawer{width:min(560px,70vw)}
+  }
+
+  .provider-section-title{font-size:12.5px;color:var(--muted);margin:12px 0 8px}
+  .provider-role,.provider-profile{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+  .provider-role-title{font-size:13px;margin-bottom:6px}
+  .provider-role-row{display:flex;gap:8px;align-items:center}
+  .provider-role-row .input{min-width:0}
+  .provider-role-row select{flex:0 1 42%}
+  .provider-role-row input{flex:1 1 58%}
+  .provider-head{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .provider-test{white-space:normal;word-break:break-word;margin-top:4px}
+  .provider-models{margin-top:4px;color:var(--muted);font-size:11.5px;white-space:normal;word-break:break-word}
+
+
+  /* ---------------- live workspace ---------------- */
+  .live-wrap{max-width:1220px}
+  .live-head{margin-bottom:14px}
+  .live-sub{max-width:760px}
+  .live-workspace{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(360px,.78fr);gap:14px;align-items:start}
+  .live-left,.live-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .live-status-card{padding:14px 18px 12px}
+  .live-state{font-size:20px}
+  .live-status-bottom{margin-top:12px}
+  .live-controls{margin-top:0}
+  .live-control-hint{margin-top:8px}
+  .live-review-box{margin-top:12px;border:1px solid #5b4a2b;border-radius:10px;background:#110e08;padding:11px 13px}
+  .live-review-box[hidden]{display:none}
+  .live-review-title{color:var(--warn);font-size:12.5px;font-weight:650}
+  .live-review-text{margin-top:5px;color:#e8dcc6;font-size:12px;line-height:1.5}
+  .live-review-note{margin-top:6px;color:#b9aa92;font-size:11px;line-height:1.5}
+  .live-session-meta{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:10px;color:var(--dim);font-size:10.5px;min-height:15px}
+  .live-session-meta b{color:var(--muted);font-weight:500;margin-right:3px}
+  .live-session-meta .mono{font-family:var(--mono);font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;max-width:280px;display:inline-block;vertical-align:bottom;white-space:nowrap}
+  .live-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+  .live-panel-kicker{margin-bottom:4px;color:var(--dim);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+  .live-panel-head h3,.live-composer-head h3,.live-transcript-card h3{margin:0;font-size:14px;font-weight:600}
+  .live-screen-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .live-monitor-label{font-size:10.5px;color:var(--dim)}
+  .live-monitor{border:1px solid var(--line2);border-radius:7px;background:#090909;color:var(--muted);font-size:11px;padding:5px 7px;max-width:210px}
+  .live-monitor:disabled{opacity:.5}
+  .live-screen-card{overflow:hidden}
+  .live-screen{position:relative;aspect-ratio:16/9;min-height:220px;overflow:hidden;border:1px solid var(--line);border-radius:9px;background:#060606}
+  .live-screen-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#060606}
+  .live-screen-img[hidden]{display:none}
+  .live-screen-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;text-align:center;background:radial-gradient(ellipse at 50% 45%,#111 0%,#070707 70%)}
+  .live-screen-overlay[hidden]{display:none}
+  .live-screen-overlay-kicker{font-size:10px;letter-spacing:.15em;color:var(--dim)}
+  .live-screen-overlay-title{font-size:15px;font-weight:600;color:#ddd}
+  .live-screen-overlay-text{font-size:11.5px;color:var(--dim);line-height:1.5;max-width:420px}
+  .live-screen-tag{position:absolute;left:10px;top:10px;z-index:2;border:1px solid #303030;border-radius:5px;background:rgba(0,0,0,.72);padding:3px 6px;font-size:10px;letter-spacing:.12em;color:#e5e5e5}
+  .live-screen-tag[hidden]{display:none}
+  .live-screen-tag[data-kind="paused"],.live-screen-tag[data-kind="review"]{color:var(--warn);border-color:#4e4127}
+  .live-screen-foot{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--dim);font-size:10.5px;line-height:1.5}
+  .live-screen-dims{font-family:var(--mono);white-space:nowrap;color:var(--dim)}
+  .live-composer-card{border-color:#353535}
+  .live-composer-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+  .live-composer-engine{color:var(--dim);font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-radius:20px;padding:2px 7px}
+  .live-prompt{display:block;width:100%;min-height:92px;resize:vertical;border:1px solid var(--line2);border-radius:9px;background:#090909;color:var(--text);padding:10px 11px;font:12.5px/1.5 "Segoe UI",Arial,sans-serif;outline:none}
+  .live-prompt:focus{border-color:#a5a5a5;box-shadow:0 0 0 2px rgba(255,255,255,.06)}
+  .live-prompt:disabled{opacity:.55;cursor:not-allowed}
+  .live-prompt::placeholder{color:var(--dim)}
+  .live-composer-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+  .live-send-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+  .live-send-actions .btn{padding:8px 12px}
+  .live-plan-btn{min-width:64px;color:var(--muted)}
+  .live-composer-hint{color:var(--dim);font-size:10.5px;line-height:1.4}
+  .live-send{min-width:128px;padding:8px 14px}
+  .live-send:disabled{opacity:.4;cursor:not-allowed}
+  .live-composer-state{min-height:16px;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.45}
+  .live-composer-state.is-warn{color:var(--warn)}
+  .live-suggestions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .live-suggestion{border:1px solid var(--line);border-radius:20px;background:transparent;color:var(--muted);font-size:10.5px;padding:4px 8px;text-align:left}
+  .live-suggestion:hover{color:var(--text);border-color:var(--line2);background:#121212}
+  .live-suggestion:disabled{opacity:.4;cursor:not-allowed}
+  .live-composer-privacy{margin-top:11px;padding-top:9px;border-top:1px solid var(--line);color:var(--dim);font-size:10.5px;line-height:1.5}
+  .live-transcript-card{min-height:180px}
+  .live-req-count{color:var(--dim);font-family:var(--mono);font-size:10.5px}
+  .live-transcript-card .live-plan-note{margin:0 0 9px}
+  .live-transcript{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;padding-right:3px}
+  .live-transcript-empty{color:var(--dim);font-size:11.5px;line-height:1.55;padding:4px 0}
+  .live-turn{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .live-turn:last-child{padding-bottom:0;border-bottom:0}
+  .live-msg{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#090909;min-width:0}
+  .live-msg.user{background:#111;margin-left:18px}
+  .live-msg.agent{background:#070707}
+  .live-msg.agent.ready{border-color:#303030}
+  .live-msg.agent.failed{border-color:#5a2525}
+  .live-msg.agent.cancelled{opacity:.75}
+  .live-msg-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;color:var(--dim);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+  .live-msg-head time{font-family:var(--mono);letter-spacing:0;text-transform:none;font-size:10px}
+  .live-msg-text{color:var(--text);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+  .live-msg.pending .live-msg-text{color:var(--muted)}
+  .live-plan-steps{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:11.5px;line-height:1.55}
+  .live-plan-steps li{margin:4px 0}
+  .live-exec-state{color:var(--dim);font-size:10px;margin-left:4px;white-space:nowrap}
+  .live-plan-note{color:var(--dim);font-size:10.5px;line-height:1.45}
+  .live-msg.agent.failed .live-msg-text{color:#ffc2c2}
+  .live-plan-clarify{margin-top:7px;border-left:2px solid #5c4b2d;color:var(--warn);font-size:11px;line-height:1.5;padding-left:8px}
+  .live-retry{margin-top:8px}
+  .live-thinking{display:inline-flex;gap:3px;margin-top:6px}
+  .live-thinking i{display:block;width:4px;height:4px;border-radius:50%;background:#777;animation:liveThinking 1.2s infinite ease-in-out}
+  .live-thinking i:nth-child(2){animation-delay:.18s}
+  .live-thinking i:nth-child(3){animation-delay:.36s}
+  @keyframes liveThinking{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+  .live-details{border:1px solid var(--line);border-radius:10px;background:#080808;padding:0 13px}
+  .live-details summary{cursor:pointer;list-style-position:inside;padding:10px 0;color:var(--muted);font-size:11.5px}
+  .live-details summary::marker{color:var(--dim)}
+  .live-details .live-events{max-height:210px;padding-bottom:4px}
+  .live-details .live-rules{margin:10px 0;border-top:1px solid var(--line);padding-top:11px}
+  .live-note{font-size:10.5px}
+  .live-dock{position:fixed;right:24px;bottom:18px;z-index:9500;display:flex;align-items:center;gap:8px;max-width:min(680px,calc(100vw - 32px));padding:9px 10px 9px 12px;border:1px solid #343434;border-radius:12px;background:rgba(12,12,13,.97);box-shadow:0 10px 30px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+  .live-dock[hidden]{display:none}
+  .live-dock-state{font-size:11px;color:var(--muted);white-space:nowrap}
+  .live-dock-input{width:280px;min-width:120px;border:1px solid var(--line2);border-radius:8px;background:#080808;color:var(--text);font:12px/1.4 "Segoe UI",Arial,sans-serif;padding:7px 9px;outline:none}
+  .live-dock-input:focus{border-color:#8b8b8b}
+  .live-dock-input:disabled{opacity:.5}
+  .live-dock .btn{padding:6px 10px}
+  @media (max-width:760px){.live-dock{left:12px;right:12px;bottom:12px;max-width:none}.live-dock-input{width:auto;flex:1;min-width:0}.live-dock-state{display:none}}
+  @media (max-width:1120px){.live-workspace{display:flex;flex-direction:column;gap:12px;align-items:stretch}.live-left,.live-right{display:contents}.live-status-card{order:1}.live-composer-card{order:2}.live-screen-card{order:3}.live-transcript-card{order:4}.live-details{order:5}}
+  @media (max-width:600px){.live-composer-actions{align-items:flex-start;flex-direction:column}.live-send{width:100%}.live-panel-head{flex-direction:column}.live-screen-tools{justify-content:flex-start}.live-composer-hint{white-space:normal}.live-screen{min-height:180px}.live-screen-foot{flex-direction:column;gap:2px}}
+  @media (prefers-reduced-motion:reduce){.live-thinking i{animation:none}}
+
+  /* ---------------- Passive Mode ---------------- */
+  .passive-wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+  .passive-hero{border:1px solid #2b2b2b;border-radius:14px;padding:22px 24px;background:radial-gradient(600px 180px at 85% 0%,rgba(255,255,255,.09),transparent 70%),linear-gradient(135deg,#101010,#0b0b0b)}
+  .passive-eyebrow{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+  .passive-title{font-size:25px;line-height:1.15;margin:0 0 8px;font-weight:650;letter-spacing:-.4px}
+  .passive-lead{max-width:760px;margin:0;color:var(--muted);font-size:13px}
+  .passive-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 16px}
+  .passive-flow-step{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025);padding:12px}
+  .passive-flow-num{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#000;font-size:11px;font-weight:700}
+  .passive-flow-step b{display:block;font-size:12.5px;margin-bottom:3px}
+  .passive-flow-step span{display:block;color:var(--dim);font-size:11.5px;line-height:1.4}
+  .passive-flow-cta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .passive-summary{margin-left:auto;color:var(--dim);font-size:11px}
+  .passive-section{display:flex;flex-direction:column;gap:11px}
+  .passive-section-head{display:flex;align-items:center;gap:10px}
+  .passive-section-head h2{font-size:15px;margin:0;font-weight:600}
+  .passive-count{color:var(--dim);font-size:11px}
+  .passive-section-head .btn{margin-left:auto}
+  .passive-recordings{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+  .passive-rec{border:1px solid var(--line);border-radius:10px;padding:13px 14px;background:var(--panel);display:flex;flex-direction:column;gap:7px;cursor:pointer;transition:border-color .12s,background .12s;min-width:0}
+  .passive-rec:hover{border-color:#3e3e3e;background:#0f0f10}
+  .passive-rec-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+  .passive-rec-title{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .passive-rec-meta{color:var(--dim);font-size:11px;line-height:1.35}
+  .passive-rec-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+  .passive-mini-list{display:flex;flex-direction:column;gap:6px}
+  .passive-mini-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel);cursor:pointer;min-width:0}
+  .passive-mini-row:hover{border-color:#3e3e3e;background:#0f0f10}
+  .passive-mini-title{font-size:12.5px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .passive-mini-sub{font-size:11px;color:var(--dim);white-space:nowrap}
+  .passive-empty{border:1px dashed #303030;border-radius:10px;padding:22px 18px;text-align:center;color:var(--dim);background:rgba(255,255,255,.015)}
+  .passive-empty b{display:block;color:var(--text);font-size:13px;margin-bottom:4px}
+  .passive-empty .btn{margin-top:10px}
+  .passive-hint{color:var(--dim);font-size:11.5px;line-height:1.5}
+  @media (max-width:800px){.passive-flow{grid-template-columns:1fr}.passive-title{font-size:21px}.passive-summary{margin-left:0;flex-basis:100%}}
+
+  /* ---------------- Agent teaching ---------------- */
+  .teach-zone{margin:10px 0 8px}
+  .teach-pending{border:1px solid #333;border-radius:9px;padding:10px 11px;background:#101010}
+  .teach-pending.done{border-color:#3c4a3d;background:#0e130e}
+  .teach-pending.error{border-color:#4a3030;background:#160e0e}
+  .teach-pending-kicker{font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}
+  .teach-pending-text{font-size:13px;font-weight:600;margin-bottom:5px;line-height:1.4}
+  .teach-pending-outcome{font-size:11.5px;color:var(--muted);white-space:pre-wrap;margin-bottom:8px;max-height:94px;overflow:auto}
+  .teach-pending-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .teach-empty{font-size:11.5px;color:var(--dim);line-height:1.45;padding:5px 0 1px}
+  .teach-steps{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+  .teach-step{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 9px;background:#0e0e0e}
+  .teach-step-num{flex:0 0 19px;height:19px;border-radius:50%;display:grid;place-items:center;background:#242424;color:var(--muted);font-size:10px;margin-top:1px}
+  .teach-step-body{min-width:0;flex:1}
+  .teach-step-title{font-size:12.5px;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+  .teach-step-expected{font-size:10.5px;color:var(--dim);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .teach-step-del{flex:0 0 auto;color:var(--dim);font-size:15px;line-height:1;padding:1px 3px}
+  .teach-step-del:hover{color:var(--text)}
+  .teach-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+
+  /* ================= Agent cockpit 2.0 ================= */
+  .content.is-live-view{
+    padding:12px 16px 14px;overflow:hidden;min-height:0;
+    display:flex;flex-direction:column;
+  }
+  .content.is-live-view > #liveView{flex:1 1 auto;min-height:0;height:auto}
+  #liveView .live-wrap{
+    max-width:none;height:100%;min-height:0;margin:0;padding:0;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  #liveView .live-head{align-items:center;gap:12px;margin:0;flex:0 0 auto;min-height:32px}
+  #liveView .live-kicker{font-size:9px;margin:0 0 1px;letter-spacing:.16em}
+  #liveView .live-title{font-size:21px;line-height:1.1;margin:0;letter-spacing:-.4px}
+  #liveView .live-sub{display:none}
+  #liveView .live-head-side{gap:7px}
+  #liveView .live-engine{font-size:9.5px;padding:2px 8px}
+  #liveView .live-connection{margin:0;padding:7px 10px;font-size:11.5px;flex:0 0 auto}
+
+  #liveView .live-workspace{
+    flex:1 1 auto;min-height:0;display:grid;align-items:stretch;
+    grid-template-columns:minmax(0,1.46fr) minmax(360px,.92fr);
+    grid-template-rows:minmax(0,1fr);gap:12px;
+  }
+  #liveView .live-left,#liveView .live-right{
+    display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;
+  }
+  #liveView .live-card{transition:border-color .18s ease,background .18s ease,box-shadow .2s ease}
+  #liveView .live-card:hover{border-color:#303036}
+  #liveView .live-status-card,#liveView .live-screen-card,#liveView .live-composer-card,
+  #liveView .live-transcript-card,#liveView .live-details{order:initial}
+  #liveView .live-details,#liveView .live-note{display:none}
+
+  /* compact session strip */
+  #liveView .live-status-card{flex:0 0 auto;padding:9px 14px 10px;border-radius:12px}
+  #liveView .live-state-row{padding:0;border-bottom:0;align-items:center;gap:10px}
+  #liveView .live-state-line{gap:10px}
+  #liveView .live-orb{width:32px;height:32px;flex-basis:32px}
+  #liveView .live-orb::before{inset:10px}
+  #liveView .live-state{font-size:17px;letter-spacing:-.2px}
+  #liveView .live-state-row .hint{margin-top:1px;font-size:10.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:460px}
+  #liveView .live-elapsed{min-width:64px}
+  #liveView .live-elapsed b{font-size:19px}
+  #liveView .live-elapsed span{font-size:9px;margin-top:1px}
+  #liveView .live-status-bottom{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #liveView .live-controls{margin:0;min-height:0;gap:6px}
+  #liveView .live-controls .btn{padding:6px 11px;min-height:29px;font-size:11px;border-radius:8px}
+  #liveView .live-control-hint{margin:0;flex:1 1 120px;min-width:0;font-size:10px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #liveView .live-session-meta{display:none}
+  #liveView .live-review-box{margin-top:8px;padding:8px 10px}
+  #liveView .live-review-note{font-size:10px}
+
+  /* the screen is the hero */
+  #liveView .live-screen-card{
+    flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:11px 13px 9px;
+    overflow:hidden;border-radius:12px;
+  }
+  #liveView .live-panel-head{align-items:center;margin-bottom:7px}
+  #liveView .live-panel-kicker{font-size:9px;margin-bottom:1px;letter-spacing:.14em}
+  #liveView .live-panel-head h3,#liveView .live-composer-head h3,
+  #liveView .live-transcript-card h3{margin:0;font-size:14px}
+  #liveView .live-screen-tools{gap:5px;flex-wrap:nowrap}
+  #liveView .live-monitor-label{font-size:10px}
+  #liveView .live-monitor{font-size:10.5px;padding:4px 6px;border-radius:6px;max-width:178px}
+  #liveView #liveScreenRefresh{padding:4px 7px;font-size:10.5px}
+  #liveView .live-screen{
+    flex:1 1 auto;min-height:130px;aspect-ratio:auto;border-radius:10px;
+    border-color:#242428;background:#050506;isolation:isolate;
+    transition:border-color .25s ease,box-shadow .25s ease;
+  }
+  #liveView .live-screen-img{object-fit:contain;z-index:1}
+  #liveView .live-screen-overlay{z-index:2}
+  #liveView .live-screen-foot{margin-top:7px;font-size:10px;flex:0 0 auto}
+  #liveView .live-screen-dims{font-size:9.5px}
+  @keyframes liveScreenPulse{
+    0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 20px rgba(255,255,255,.045),inset 0 0 30px rgba(255,255,255,.02)}
+    50%{box-shadow:0 0 0 1px rgba(255,255,255,.30),0 0 34px rgba(255,255,255,.09),inset 0 0 44px rgba(255,255,255,.04)}
+  }
+  #liveView .live-screen.is-agent-active{
+    border-color:#727279;animation:liveScreenPulse 2.8s ease-in-out infinite;
+  }
+  #liveView .live-screen.is-agent-paused{border-color:#6d5632}
+  #liveView .live-screen-spotlight{
+    position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
+    background:radial-gradient(150px circle at var(--agent-x,50%) var(--agent-y,50%),rgba(255,255,255,.15),transparent 72%);
+    mix-blend-mode:screen;transition:opacity .22s ease;
+  }
+  #liveView .live-screen.has-agent-pointer .live-screen-spotlight{opacity:.8}
+  #liveView .live-scanline{
+    position:absolute;left:0;right:0;top:0;height:2px;z-index:4;pointer-events:none;opacity:0;
+    background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.28) 25%,rgba(255,255,255,.82) 50%,rgba(255,255,255,.28) 75%,transparent 100%);
+    filter:drop-shadow(0 0 6px rgba(255,255,255,.45));
+  }
+  #liveView .live-screen.is-agent-active .live-scanline{opacity:.76;animation:liveScan 4.2s linear infinite}
+  #liveView .live-screen.is-agent-paused .live-scanline{animation-play-state:paused;opacity:.3}
+  @keyframes liveScan{
+    0%{top:-2%;opacity:0}
+    10%{opacity:.76}
+    90%{opacity:.76}
+    100%{top:101%;opacity:0}
+  }
+  #liveView .live-agent-chip{
+    position:absolute;right:10px;top:10px;z-index:9;display:inline-flex;align-items:center;gap:6px;
+    padding:3px 8px 3px 6px;border:1px solid rgba(255,255,255,.27);border-radius:999px;
+    background:rgba(6,6,7,.82);color:#fff;font-size:9px;letter-spacing:.09em;text-transform:uppercase;
+    backdrop-filter:blur(7px);pointer-events:none;
+  }
+  #liveView .live-agent-chip[hidden]{display:none}
+  #liveView .live-agent-chip-dot{
+    width:5px;height:5px;border-radius:50%;background:#fff;
+    box-shadow:0 0 0 3px rgba(255,255,255,.12);animation:pulse 1.3s infinite;
+  }
+  #liveView .live-screen-tag{z-index:8}
+  @keyframes liveScanPointerOut{0%{opacity:1}100%{opacity:0}}
+
+  /* a custom black computer-use pointer */
+  #liveView .live-agent-pointer{
+    position:absolute;left:0;top:0;z-index:8;width:0;height:0;pointer-events:none;opacity:0;
+    transition:left .42s cubic-bezier(.2,.8,.2,1),top .42s cubic-bezier(.2,.8,.2,1),opacity .18s ease;
+    will-change:left,top;
+  }
+  #liveView .live-agent-pointer.is-visible{opacity:1}
+  #liveView .live-agent-pointer svg{
+    position:absolute;left:-4px;top:-3px;width:28px;height:36px;overflow:visible;
+    filter:drop-shadow(0 3px 5px rgba(0,0,0,.8)) drop-shadow(0 0 2px rgba(255,255,255,.35));
+  }
+  #liveView .live-agent-pointer svg path{
+    fill:#060607;stroke:#f5f5f5;stroke-width:1.35;stroke-linejoin:round;vector-effect:non-scaling-stroke;
+  }
+  #liveView .live-agent-pointer-label{
+    position:absolute;left:18px;top:23px;display:inline-block;padding:2px 6px;
+    border:1px solid rgba(255,255,255,.7);border-radius:6px;background:#050506;color:#fff;
+    font-size:9px;line-height:1.2;letter-spacing:.03em;white-space:nowrap;
+    box-shadow:0 3px 10px rgba(0,0,0,.55);
+  }
+  #liveView .live-click-pulse{position:absolute;z-index:7;left:0;top:0;width:0;height:0;pointer-events:none}
+  #liveView .live-click-pulse.is-pulsing::after{
+    content:"";position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;
+    border:1.5px solid rgba(255,255,255,.9);box-shadow:0 0 13px rgba(255,255,255,.5);
+    animation:liveClickPulse .62s ease-out both;
+  }
+  @keyframes liveClickPulse{0%{transform:scale(.35);opacity:1}100%{transform:scale(2.35);opacity:0}}
+
+  /* compact composer + independently scrolling memory and feed */
+  #liveView .live-composer-card{flex:0 0 auto;padding:10px 12px 9px;border-radius:12px}
+  #liveView .live-composer-head{align-items:center;margin-bottom:5px}
+  #liveView .live-composer-engine{font-size:9px;padding:1px 6px}
+  #liveView .live-prompt{min-height:52px;height:56px;resize:none;padding:8px 10px;font-size:12px;line-height:1.45;border-radius:9px}
+  #liveView .live-composer-actions{margin-top:6px;align-items:center}
+  #liveView .live-composer-hint{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #liveView .live-send-actions .btn{padding:6px 10px;font-size:11.5px}
+  #liveView .live-send{min-width:108px}
+  #liveView .live-plan-btn{min-width:54px}
+  #liveView .live-composer-state{min-height:0;margin-top:3px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #liveView .live-composer-state:empty{display:none}
+  #liveView .live-suggestions,#liveView .live-composer-privacy{display:none}
+  #liveView .panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #liveView .live-req-count{
+    flex:0 0 auto;color:var(--muted);font-family:var(--mono);font-size:10px;line-height:1.2;
+    border:1px solid var(--line);border-radius:999px;padding:2px 7px;background:#0b0b0c;white-space:nowrap;
+  }
+
+  #liveView #liveTeachCard{
+    flex:1.35 1 0;min-height:0;display:flex;flex-direction:column;padding:10px 12px 9px;
+    overflow:hidden;border-radius:12px;
+  }
+  #liveView #liveTeachCard .panel-title{margin:0 0 6px;align-items:center}
+  #liveView #liveTeachCard .panel-title h3{font-size:14px;line-height:1.2}
+  #liveView #liveTeachCard .live-plan-note{display:none}
+  #liveView .teach-body{flex:1 1 auto;min-height:0;overflow:auto;padding-right:2px;display:flex;flex-direction:column;gap:6px}
+  #liveView .teach-zone{margin:0}
+  #liveView .teach-pending{padding:8px 9px 9px;border-radius:9px}
+  #liveView .teach-pending-text{font-size:12px;margin-bottom:3px}
+  #liveView .teach-pending-outcome{max-height:58px;font-size:10.5px;margin-bottom:4px}
+  #liveView .teach-steps{gap:5px;margin:0}
+  #liveView .teach-step{padding:6px 7px;gap:7px;border-radius:7px;background:#0c0c0d}
+  #liveView .teach-step-title{font-size:11.5px}
+  #liveView .teach-step-expected{font-size:10px}
+  #liveView .teach-empty{padding:2px 0;font-size:10.5px}
+  #liveView .teach-actions{margin-top:6px;gap:6px;flex:0 0 auto}
+  #liveView .teach-actions .btn{padding:5px 8px;font-size:11px}
+  #liveView #teachHint{flex:0 0 auto;margin-top:3px;font-size:9.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+
+  #liveView .live-transcript-card{
+    flex:.8 1 0;min-height:100px;display:flex;flex-direction:column;padding:10px 12px 9px;
+    overflow:hidden;border-radius:12px;
+  }
+  #liveView .live-transcript-card .panel-title{margin:0 0 5px;align-items:center}
+  #liveView .live-transcript-card .live-plan-note{display:none}
+  #liveView .live-transcript{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;padding-right:2px;gap:8px}
+  #liveView .live-msg{padding:7px 9px;border-radius:8px}
+  #liveView .live-msg.user{margin-left:10px}
+  #liveView .live-msg-text{font-size:11.5px;line-height:1.45}
+  #liveView .live-msg-head{font-size:9px;margin-bottom:3px}
+  #liveView .live-turn{gap:5px;padding-bottom:8px}
+  #liveView .live-plan-steps{font-size:10.5px;line-height:1.4}
+  #liveView .live-transcript-empty{font-size:10.5px;line-height:1.5}
+
+  #liveView button:focus-visible,#liveView textarea:focus-visible,#liveView select:focus-visible{
+    outline:1px solid #cfcfcf;outline-offset:2px;
+  }
+  #liveView .live-screen-card:hover .live-screen:not(.is-agent-active){border-color:#34343a}
+  @media (prefers-reduced-motion:reduce){
+    #liveView .live-screen.is-agent-active,#liveView .live-agent-chip-dot,
+    #liveView .live-scanline,#liveView .live-click-pulse.is-pulsing::after{animation:none !important}
+    #liveView .live-agent-pointer{transition:none}
+  }
+  @media (max-width:900px){
+    .content.is-live-view{overflow:auto;display:block}
+    #liveView .live-wrap{height:auto;min-height:100%}
+    #liveView .live-workspace{display:flex;flex-direction:column;min-height:0}
+    #liveView .live-left,#liveView .live-right{min-height:auto}
+    #liveView .live-screen{aspect-ratio:16/9;flex:none;min-height:200px}
+    #liveView .live-transcript{max-height:380px}
+    #liveView #liveTeachCard{max-height:340px}
+  }
+  @media (max-height:700px) and (min-width:901px){
+    #liveView .live-head .live-kicker{display:none}
+    #liveView .live-head{min-height:22px}
+    #liveView .live-title{font-size:18px}
+    #liveView .live-status-card{padding-top:7px;padding-bottom:7px}
+    #liveView .live-status-bottom{margin-top:5px}
+    #liveView .live-prompt{min-height:44px;height:46px}
+    #liveView .live-control-hint{display:none}
+  }
 
 </style>
 </head>
@@ -505,7 +1078,7 @@
     </div>
 
     <nav class="nav">
-      <button class="nav-item active" data-view="sessions"><span class="ico">◧</span> Сессии</button>
+      <button class="nav-item active" data-view="live"><span class="ico">◉</span> Агент</button>
       <button class="nav-item" data-view="playbooks"><span class="ico">▤</span> Регламенты</button>
       <button class="nav-item" data-view="runs"><span class="ico">▷</span> Прогоны</button>
       <button class="nav-item" data-view="settings"><span class="ico">⚙</span> Настройки</button>
@@ -527,18 +1100,18 @@
   <!-- main -->
   <section class="main">
     <header class="topbar">
-      <h1 id="topTitle">Сессии</h1>
+      <h1 id="topTitle">Агент</h1>
       <span class="crumb" id="crumb"></span>
       <button class="banner" id="verifyBanner" style="display:none" onclick="resendVerify()">Почта не подтверждена — отправить письмо</button>
       <div class="spacer"></div>
-      <input class="search" id="searchInput" placeholder="Поиск: название, цель, id   ( / )">
+      <input class="search" id="searchInput" placeholder="Поиск записей">
       <span class="badge" id="queueBadge" style="display:none"></span>
       <button class="btn" id="refreshBtn">Обновить</button>
       <button class="btn primary" id="recordBtn">● Новая запись</button>
     </header>
 
-    <div class="content">
-      <div id="sessionsView">
+    <div class="content is-live-view">
+      <div id="sessionsView" style="display:none">
       <div class="welcome" id="welcomeBar" style="display:none">
         <div class="w-t">
           <div class="w-title">Всё готово</div>
@@ -562,6 +1135,221 @@
       <div id="emptyState" class="empty" style="display:none"></div>
       </div>
 
+      <div id="passiveView" style="display:none">
+        <div class="passive-wrap">
+          <section class="passive-hero">
+            <div class="passive-eyebrow">Passive Mode · новая цепочка</div>
+            <h2 class="passive-title">Покажите один раз — агент повторит сам</h2>
+            <p class="passive-lead">Запишите действия как есть. Shadow AI превратит их в структурированный регламент: его можно проверить, дополнить параметрами и запускать снова.</p>
+            <div class="passive-flow">
+              <div class="passive-flow-step"><div class="passive-flow-num">1</div><div><b>Запишите</b><span>Нажмите «Новая запись» и покажите задачу один раз.</span></div></div>
+              <div class="passive-flow-step"><div class="passive-flow-num">2</div><div><b>Проверьте</b><span>Сгенерируйте регламент из записи и при необходимости заполните параметры.</span></div></div>
+              <div class="passive-flow-step"><div class="passive-flow-num">3</div><div><b>Запустите</b><span>Агент выполнит задачу. Прогресс, кадры и Stop — в окне прогона.</span></div></div>
+            </div>
+            <div class="passive-flow-cta">
+              <button class="btn primary" onclick="openRecordModal()">● Новая запись</button>
+              <button class="btn ghost" onclick="setView('playbooks')">Регламенты →</button>
+              <button class="btn ghost" onclick="openAllRuns()">Прогоны →</button>
+              <span class="passive-summary" id="passiveSummary"></span>
+            </div>
+          </section>
+
+          <section class="passive-section">
+            <div class="passive-section-head">
+              <h2>Мои записи</h2>
+              <span class="passive-count" id="passiveRecCount"></span>
+              <button class="btn sm ghost" onclick="loadPassiveMode()">Обновить</button>
+            </div>
+            <div class="passive-recordings" id="passiveRecordings"></div>
+          </section>
+
+          <section class="passive-section">
+            <div class="passive-section-head">
+              <h2>Последние регламенты</h2>
+              <button class="btn sm ghost" onclick="setView('playbooks')">Все регламенты →</button>
+            </div>
+            <div class="passive-mini-list" id="passivePlaybooks"></div>
+          </section>
+
+          <section class="passive-section">
+            <div class="passive-section-head">
+              <h2>Последние прогоны</h2>
+              <button class="btn sm ghost" onclick="openAllRuns()">Все прогоны →</button>
+            </div>
+            <div class="passive-mini-list" id="passiveRuns"></div>
+          </section>
+
+          <div class="passive-hint">Регламенты открываются в разделе «Регламенты», история запусков — в «Прогонах». Записи и кадры хранятся локально в Shadow AI.</div>
+        </div>
+      </div>
+
+      <div id="liveView" style="display:none">
+        <div class="live-wrap">
+          <div class="live-head">
+            <div>
+              <div class="live-kicker">Агент · пошаговое обучение</div>
+              <div class="live-title">Учите агента — он повторит</div>
+              <div class="live-sub">Напишите одно действие. Агент выполнит его и покажет результат. Примите шаг или сразу исправьте — принятые шаги станут регламентом.</div>
+            </div>
+            <div class="live-head-side">
+              <span class="live-engine" title="Агент на этом компьютере: Pause и Stop доступны в любой момент">Агент · Windows</span>
+              <span class="badge" id="liveBadge" data-state="idle">Готов</span>
+            </div>
+          </div>
+
+          <div class="live-connection" id="liveConnection" role="status" hidden>Нет связи с агентом. Проверяю снова…</div>
+
+          <div class="live-workspace">
+            <div class="live-left">
+              <section class="live-card live-status-card">
+                <div class="live-state-row">
+                  <div class="live-state-line">
+                    <div class="live-orb" id="liveOrb" data-state="idle" aria-hidden="true"></div>
+                    <div class="live-state-text">
+                      <div class="live-state" id="liveState" role="status" aria-live="polite">Готов</div>
+                      <div class="hint" id="liveHint">Live-пульт готов принять запрос.</div>
+                    </div>
+                  </div>
+                  <div class="live-elapsed is-empty" id="liveElapsed" title="Время с начала сеанса">
+                    <b id="liveElapsedValue">—</b>
+                    <span>с начала сеанса</span>
+                  </div>
+                </div>
+
+                <div class="live-review-box" id="liveReviewBox" hidden>
+                  <div class="live-review-title">Требуется локальное подтверждение</div>
+                  <div class="live-review-text" id="liveReviewSummary"></div>
+                  <div class="live-review-note">Подтвердить или отклонить действие можно только в локальном окне агента. Веб-пульт не может это сделать — можно только остановить сеанс.</div>
+                </div>
+
+                <div class="live-status-bottom">
+                  <div class="live-controls" id="liveControls"></div>
+                  <div class="live-control-hint" id="liveControlHint"></div>
+                </div>
+                <div class="live-session-meta" id="liveMeta"></div>
+              </section>
+
+              <section class="live-card live-screen-card">
+                <div class="live-panel-head">
+                  <div>
+                    <div class="live-panel-kicker">Кадр текущего монитора</div>
+                    <h3>Экран</h3>
+                  </div>
+                  <div class="live-screen-tools">
+                    <label class="live-monitor-label" for="liveMonitor">Монитор</label>
+                    <select class="live-monitor" id="liveMonitor" onchange="liveMonitorChanged()" disabled>
+                      <option value="">Основной монитор</option>
+                    </select>
+                    <button class="btn sm ghost" id="liveScreenRefresh" type="button" onclick="liveScreenTick()">Обновить</button>
+                  </div>
+                </div>
+                <div class="live-screen" id="liveScreen" data-state="idle">
+                  <img class="live-screen-img" id="liveScreenImg" alt="Кадр текущего экрана" hidden>
+                  <div class="live-screen-overlay" id="liveScreenOverlay">
+                    <div class="live-screen-overlay-kicker">ПРЕДПРОСМОТР</div>
+                    <div class="live-screen-overlay-title" id="liveScreenOverlayTitle">Экран появится после запуска Live</div>
+                    <div class="live-screen-overlay-text" id="liveScreenOverlayText">Запустите сеанс или отправьте запрос — предпросмотр включится автоматически.</div>
+                  </div>
+                  <span class="live-screen-tag" id="liveScreenTag" hidden>LIVE</span>
+                  <div class="live-agent-chip" id="liveAgentChip" hidden>
+                    <span class="live-agent-chip-dot"></span>
+                    <span id="liveAgentChipText">Агент управляет</span>
+                  </div>
+                  <div class="live-screen-spotlight" id="liveScreenSpotlight" aria-hidden="true"></div>
+                  <div class="live-scanline" id="liveScanline" aria-hidden="true"></div>
+                  <div class="live-click-pulse" id="liveClickPulse" aria-hidden="true"></div>
+                  <div class="live-agent-pointer" id="liveAgentPointer" aria-hidden="true">
+                    <svg viewBox="0 0 28 36" aria-hidden="true">
+                      <path d="M3.5 2.5 L3.5 26.5 L10.2 20.2 L15.3 31.5 L19.7 29.4 L14.8 18.4 L23.2 18.4 Z"></path>
+                    </svg>
+                    <span class="live-agent-pointer-label" id="liveAgentPointerLabel">Агент</span>
+                  </div>
+                </div>
+                <div class="live-screen-foot">
+                  <span id="liveScreenHint">Локальный предпросмотр, без сохранения.</span>
+                  <span class="live-screen-dims" id="liveScreenDims"></span>
+                </div>
+              </section>
+            </div>
+
+            <aside class="live-right">
+              <section class="live-card live-composer-card">
+                <div class="live-composer-head">
+                  <div>
+                    <div class="live-panel-kicker">Следующий шаг</div>
+                    <h3>Что сделать?</h3>
+                  </div>
+                  <span class="live-composer-engine">vision</span>
+                </div>
+                <textarea class="live-prompt" id="livePrompt" rows="3" maxlength="2000" spellcheck="false" placeholder="Что сделать? Например: найди в открытом окне нужную информацию…"></textarea>
+                <div class="live-composer-actions">
+                  <span class="live-composer-hint" id="liveComposerHint">Enter — выполнить шаг · Shift+Enter — новая строка</span>
+                  <div class="live-send-actions">
+                    <button class="btn ghost live-plan-btn" id="liveSendBtn" type="button" onclick="sendLiveRequest()">План</button>
+                    <button class="btn primary live-send" id="liveExecuteBtn" type="button" onclick="executeLiveRequest()">Выполнить шаг →</button>
+                  </div>
+                </div>
+                <div class="live-composer-state" id="liveComposerNote"></div>
+                <div class="live-suggestions" aria-label="Быстрые запросы">
+                  <button type="button" class="live-suggestion" data-live-suggestion="Что сейчас на экране?">Что на экране?</button>
+                  <button type="button" class="live-suggestion" data-live-suggestion="Открой калькулятор и посчитай 17 × 24.">Посчитать 17 × 24</button>
+                  <button type="button" class="live-suggestion" data-live-suggestion="Найди в браузере последние новости по теме.">Найти в браузере</button>
+                </div>
+                <div class="live-composer-privacy">При отправке текст шага и текущий экран уйдут выбранной vision-модели. Принятые шаги остаются в памяти сессии.</div>
+              </section>
+
+              <section class="live-card" id="liveTeachCard">
+                <div class="panel-title">
+                  <div>
+                    <div class="live-panel-kicker">Память сессии</div>
+                    <h3>Шаги регламента</h3>
+                  </div>
+                  <span class="live-req-count" id="teachStepCount">0</span>
+                </div>
+                <div class="live-plan-note">Когда агент закончит шаг, проверьте результат: «Принять шаг» добавит его в память и будущий регламент.</div>
+                <div class="teach-body" id="teachBody">
+                  <div class="teach-zone" id="teachZone"></div>
+                  <div class="teach-steps" id="teachSteps"></div>
+                </div>
+                <div class="teach-actions">
+                  <button class="btn primary sm" id="teachGenerateBtn" type="button" onclick="openTeachPlaybookModal()" disabled>Сгенерировать регламент</button>
+                  <button class="btn sm ghost" id="teachResetBtn" type="button" onclick="resetTeachSession()">Новое обучение</button>
+                </div>
+                <div class="hint" id="teachHint"></div>
+              </section>
+
+              <section class="live-card live-transcript-card">
+                <div class="panel-title">
+                  <div>
+                    <div class="live-panel-kicker">Активность</div>
+                    <h3>Лента агента</h3>
+                  </div>
+                  <span class="live-req-count" id="liveReqCount">0</span>
+                </div>
+                <div class="live-plan-note">«План» ничего не выполняет. «Выполнить шаг» действует сразу; после результата примите шаг или исправьте его. Pause и Stop доступны всегда.</div>
+                <div class="live-transcript" id="liveTranscript" role="log" aria-live="polite" aria-relevant="additions text">
+                  <div class="live-transcript-empty">Пока пусто. Опишите первый шаг — здесь появится его выполнение.</div>
+                </div>
+              </section>
+
+              <details class="live-details">
+                <summary>Журнал сеанса и правила <span class="live-rev" id="liveRev"></span></summary>
+                <div class="live-events" id="liveEvents" aria-live="polite">
+                  <div class="live-events-empty">Событий пока нет.</div>
+                </div>
+                <ul class="live-rules">
+                  <li><b>Stop</b> завершает сеанс из любого активного состояния, в том числе с паузы.</li>
+                  <li><b>Пауза</b> приостанавливает действия, не сбрасывая сеанс.</li>
+                  <li><b>Связь</b> — при ошибке пульт блокирует команды до восстановления связи.</li>
+                </ul>
+              </details>
+            </aside>
+          </div>
+
+          <div class="live-note">Агент выполняет действия сразу — Pause и Stop доступны в любой момент. Принятые шаги становятся регламентом в разделе «Регламенты».</div>
+        </div>
+      </div>
+
       <div id="playbooksView" style="display:none">
         <div class="pb-toolbar">
           <input class="search" id="pbSearch" placeholder="Поиск по названию, тегам">
@@ -575,8 +1363,8 @@
         <div id="playbookRows"></div>
         <div id="pbEmpty" class="empty" style="display:none">
           <h3>Пока нет регламентов</h3>
-          <p>Регламент создаётся автоматически после генерации playbook из сессии — или вручную из карточки сессии.</p>
-          <button class="btn primary" onclick="setView('sessions')">Перейти к сессиям</button>
+          <p>Открой «Агент», выполни первый шаг и прими его — затем добавь следующий.</p>
+          <button class="btn primary" onclick="setView('live')">Открыть Агент</button>
         </div>
       </div>
     </div>
@@ -587,7 +1375,7 @@
         <div class="drawer-title"><span id="dTitle">session</span><span class="badge" id="dBadge" style="display:none"></span></div>
         <div class="drawer-sub" id="dSub"></div>
         <div class="drawer-actions">
-          <button class="btn sm" id="dGenerate">Сгенерировать playbook</button>
+          <button class="btn sm" id="dGenerate">Сгенерировать регламент</button>
           <button class="btn sm primary" id="dExecute">Запустить</button>
           <button class="btn sm ghost" id="dClose">Закрыть</button>
           <button class="btn sm ghost" id="dRerecord" title="Записать новую демонстрацию на основе этой">Записать заново</button>
@@ -630,6 +1418,14 @@
     <button class="btn sm ghost" id="consClose">×</button>
   </div>
   <pre id="consLog"></pre>
+</div>
+
+<div class="live-dock" id="liveDock" hidden>
+  <span class="dot" id="liveDockDot"></span>
+  <span class="live-dock-state" id="liveDockState">Live</span>
+  <input class="live-dock-input" id="liveDockPrompt" type="text" maxlength="2000" autocomplete="off" placeholder="Запрос агенту…" aria-label="Запрос агенту">
+  <button class="btn primary" id="liveDockSend" type="button" onclick="sendLiveDockRequest()">Выполнить →</button>
+  <button class="btn sm ghost" type="button" onclick="setView('live')">Live</button>
 </div>
 
 <!-- modals -->
@@ -747,7 +1543,7 @@
         </div>
         <div class="auth-proof">
           <div class="auth-proof-row"><span class="dot ok"></span> Демонстрация записана<span class="auth-proof-val">48 событий</span></div>
-          <div class="auth-proof-row"><span class="dot ok"></span> Регламент собран<span class="auth-proof-val">playbook.txt</span></div>
+          <div class="auth-proof-row"><span class="dot ok"></span> Регламент собран<span class="auth-proof-val">структурированный</span></div>
           <div class="auth-proof-row"><span class="dot ok"></span> Задача выполнена<span class="auth-proof-val">6 шагов</span></div>
         </div>
       </div>
@@ -758,12 +1554,13 @@
 
 <script>
 // ------------------------------------------------------------------ state
-const state = { sessions: [], selected: null, detail: null, tab: 'playbook',
-                job: null, poll: null, recJob: null, recTimer: null,
+const state = { sessions: [], selected: null, detail: null, tab: 'playbook', view: 'live', drawerKind: 'session',
+                job: null, poll: null, recJob: null, recTimer: null, exactRecording: null,
                 me: null, workspaceId: localStorage.getItem('shadow_ws') || '',
                 unclaimed: [], resetToken: null, need2fa: false,
                 q: '', filter: 'all', loading: false,
-                pbQuery: '', pbFilter: 'all', pbMaxSteps: 20 };
+                pbQuery: '', pbFilter: 'all', pbMaxSteps: 20,
+                passiveQuery: '', passiveRecordings: [], passivePlaybooks: [], passiveRuns: [] };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -793,7 +1590,7 @@ function toast(msg, kind) {
 }
 
 // ------------------------------------------------------------------ modal
-function modal({ title, body, okText = 'OK', onOk, wide = false }) {
+function modal({ title, body, okText = 'OK', onOk, wide = false, focusFirst = true }) {
   document.querySelector('#overlay .modal').className = 'modal' + (wide ? ' wide' : '');
   $('mTitle').textContent = title;
   $('mBody').innerHTML = body;
@@ -806,8 +1603,8 @@ function modal({ title, body, okText = 'OK', onOk, wide = false }) {
     try { const keep = await onOk(); if (keep !== true) close(); }
     catch (e) { toast(e.message, 'err'); }
   };
-  const first = $('mBody').querySelector('input,textarea');
-  if (first) setTimeout(() => first.focus(), 30);
+  const first = focusFirst ? $('mBody').querySelector('input,textarea') : null;
+  if (first) setTimeout(() => first.focus({preventScroll: true}), 30);
 }
 
 // закрытие кликом мимо окна
@@ -827,14 +1624,27 @@ async function loadHealth() {
 
 async function loadSessions(keepSelection) {
   const url = '/api/sessions' + (state.filter === 'archived' ? '?archived=1' : '');
-  const data = await api(url);
-  state.sessions = data.sessions || [];
+  const [data, recData] = await Promise.all([
+    api(url),
+    api('/api/recordings').catch(() => ({recordings: []})),
+  ]);
+  const oldRows = data.sessions || [];
+  const newRows = (recData.recordings || []).map(r => ({
+    id: r.id, rec_id: r.id, title: r.title || r.id, archived: false, exists: true,
+    events: r.events || 0, screenshots: r.frames || 0, has_playbook: false, has_instruction: false,
+    goal: 'точная запись', created: r.created || '', created_ts: r.created_ts || 0,
+    runs: 0, last_run: null, job: null, job_kind: null, kind: 'recording_v2',
+  }));
+  state.sessions = [...oldRows, ...newRows].sort((a, b) => (b.created_ts || 0) - (a.created_ts || 0));
   state.unclaimed = data.unclaimed || [];
   state.workspace = data.workspace || null;
   renderRows();
   if (keepSelection && state.selected) {
     const s = state.sessions.find(x => x.id === state.selected);
-    if (s) loadDetail(state.selected, false);
+    if (s) {
+      if (s.kind === 'recording_v2') loadRecordingDetail(state.selected, false);
+      else loadDetail(state.selected, false);
+    }
   }
 }
 
@@ -893,11 +1703,12 @@ function renderRows() {
   visible.forEach(s => {
     const el = document.createElement('div');
     el.className = 'row' + (s.id === state.selected ? ' sel' : '');
-    el.onclick = () => loadDetail(s.id, true);
+    el.onclick = () => s.kind === 'recording_v2' ? loadRecordingDetail(s.id, true) : loadDetail(s.id, true);
 
     let badge = '<span class="badge none">запись</span>';
     if (s.job) badge = `<span class="badge run"><span class="dot pulse" style="background:#e5e5e5"></span>${s.job_kind === 'record' ? 'запись…' : s.job_kind === 'generate' ? 'генерация…' : 'запуск…'}</span>`;
     else if (s.archived) badge = '<span class="badge">архив</span>';
+    else if (s.kind === 'recording_v2') badge = '<span class="badge">точная</span>';
     else if (s.has_playbook) badge = '<span class="badge ok">playbook</span>';
     else if (s.events > 0) badge = '<span class="badge">записано</span>';
 
@@ -928,9 +1739,37 @@ function resetSearch() {
 
 
 // ------------------------------------------------------------------ detail
+function configureDrawer(kind) {
+  state.drawerKind = kind;
+  const recording = kind === 'recording_v2';
+  for (const id of ['dExecute', 'dRerecord', 'dMenuBtn']) {
+    const el = $(id);
+    if (el) el.style.display = recording ? 'none' : '';
+  }
+  const execute = $('dExecute');
+  if (execute) execute.style.display = 'none';
+  const generate = $('dGenerate');
+  if (generate) {
+    generate.style.display = recording ? '' : 'none';
+    generate.textContent = 'Сгенерировать регламент';
+  }
+  if (recording) {
+    $('guide').classList.remove('show');
+    toggleMenu(false);
+  }
+  const labels = recording
+    ? {playbook: 'Сводка', events: 'Наблюдения', shots: 'Кадры', runs: ''}
+    : {playbook: 'Playbook', events: 'События', shots: 'Скриншоты', runs: 'Прогоны'};
+  document.querySelectorAll('#tabs .tab').forEach(tab => {
+    tab.textContent = labels[tab.dataset.tab] || tab.textContent;
+    tab.style.display = recording && tab.dataset.tab === 'runs' ? 'none' : '';
+  });
+}
+
 async function loadDetail(id, open = true) {
   state.selected = id;
   renderRows();
+  configureDrawer('session');
   const d = await api('/api/sessions/' + encodeURIComponent(id));
   state.detail = d;
   $('dTitle').textContent = d.title || d.id;
@@ -1005,11 +1844,76 @@ function runFromGuide() {
   startExecution(steps);
 }
 
+function recordingFrameUrl(recordingId, frameId) {
+  return `/api/recordings/${encodeURIComponent(recordingId)}/frame/${encodeURIComponent(frameId)}`;
+}
+
+async function loadRecordingDetail(id, open = true) {
+  state.selected = id;
+  renderRows();
+  const d = await api('/api/recordings/' + encodeURIComponent(id));
+  state.detail = d;
+  state.tab = 'playbook';
+  configureDrawer('recording_v2');
+  $('dTitle').textContent = d.title || d.id;
+  $('dSub').textContent = `событий: ${d.counts?.events || 0} · кадров: ${d.counts?.frames || 0} · наблюдений: ${d.counts?.observations || 0} · ${fmtDur(d.duration_ms)}`;
+  const badge = $('dBadge');
+  badge.style.display = '';
+  badge.className = 'badge';
+  badge.textContent = 'точная запись';
+  renderTab();
+  if (open) $('drawer').classList.add('open');
+}
+
+function renderRecordingDetailTab(d, body) {
+  if (state.tab === 'playbook') {
+    const c = d.counts || {};
+    body.innerHTML = `
+      <div class="kv">
+        <div class="k">Тип</div><div>точная запись</div>
+        <div class="k">Формат</div><div>${esc(d.format || '')} v${esc(d.version || '')}</div>
+        <div class="k">Длительность</div><div>${esc(fmtDur(d.duration_ms))}</div>
+        <div class="k">Монитор</div><div>${esc((d.display && (d.display.name || d.display.id)) || '')}</div>
+        <div class="k">Событий</div><div>${c.events || 0}</div>
+        <div class="k">Кадров</div><div>${c.frames || 0}</div>
+        <div class="k">Наблюдений</div><div>${c.observations || 0}</div>
+        <div class="k">Кадры</div><div>каждые ${d.frame_interval_ms || 0} мс, «после» +${d.after_delay_ms || 0} мс</div>
+      </div>
+      <div class="hint">Путь к артефактам</div>
+      <div class="pre" style="word-break:break-all;margin-top:4px">${esc(d.path || '')}</div>
+      <div class="hint" style="margin-top:10px">Действия — во вкладке «Наблюдения», все кадры — в «Кадрах».</div>`;
+    return;
+  }
+  if (state.tab === 'events') {
+    if (!d.observations || !d.observations.length) { body.innerHTML = '<div class="empty"><p>Действий нет.</p></div>'; return; }
+    body.innerHTML = '<div class="hint" style="margin-bottom:8px">Последние действия; перемещения мыши не показаны.</div>' + d.observations.map(o => `
+      <div class="ev">
+        <div class="t">+${(o.offset_ms / 1000).toFixed(2)} с · ${esc(INPUT_KIND_LABELS[o.kind] || o.kind)}</div>
+        <div>${esc(inputEventText(o.event || {}))}</div>
+        <div class="rec-frames" style="margin-top:6px">
+          ${o.before_frame ? `<figure><figcaption>до</figcaption><img loading="lazy" class="rec-shot" alt="Кадр до действия" src="${recordingFrameUrl(d.id, o.before_frame)}"></figure>` : ''}
+          ${o.after_frame ? `<figure><figcaption>после</figcaption><img loading="lazy" class="rec-shot" alt="Кадр после действия" src="${recordingFrameUrl(d.id, o.after_frame)}"></figure>` : ''}
+        </div>
+      </div>`).join('');
+    return;
+  }
+  if (state.tab === 'shots') {
+    if (!d.frames || !d.frames.length) { body.innerHTML = '<div class="empty"><p>Кадров нет.</p></div>'; return; }
+    body.innerHTML = '<div class="hint" style="margin-bottom:8px">Кадры в физических пикселях.</div><div class="shots">' + d.frames.map(f => `
+      <div class="shot">
+        <img loading="lazy" src="${recordingFrameUrl(d.id, f.id)}" alt="Кадр записи">
+        <span>+${(f.offset_ms / 1000).toFixed(2)} с</span>
+      </div>`).join('') + '</div>';
+    return;
+  }
+}
+
 function renderTab() {
   const d = state.detail;
   if (!d) return;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.tab));
   const body = $('tabBody');
+  if (state.drawerKind === 'recording_v2') { renderRecordingDetailTab(d, body); return; }
 
   if (state.tab === 'playbook') {
     body.innerHTML = d.playbook
@@ -1208,7 +2112,123 @@ $('consStop').onclick = async () => {
 $('consClose').onclick = () => $('console').classList.remove('show');
 
 // ------------------------------------------------------------------ recording
+let recordPreviewTimer = null;
+let recordPreviewBusy = false;
+let recordPreviewGeneration = 0;
+
+function stopRecordPreview() {
+  if (recordPreviewTimer) {
+    clearInterval(recordPreviewTimer);
+    recordPreviewTimer = null;
+  }
+  recordPreviewGeneration += 1;
+  recordPreviewBusy = false;
+}
+
+function renderRecordingPreview(capture) {
+  const image = $('recPreview');
+  const hint = $('recPreviewHint');
+  if (!image) return;
+  if (capture && capture.png_base64) {
+    image.src = 'data:image/png;base64,' + capture.png_base64;
+    image.style.display = '';
+  }
+  if (hint && capture && capture.width) {
+    hint.textContent = `${capture.monitor_id} · ${capture.width}×${capture.height} · физические пиксели`;
+  }
+}
+
+async function refreshRecordingPreview(showError) {
+  if (recordPreviewBusy) return;
+  const select = $('recMonitor');
+  if (!$('recPreview') || !select) { stopRecordPreview(); return; }
+  const generation = recordPreviewGeneration;
+  recordPreviewBusy = true;
+  try {
+    const data = await api('/api/capture/preview', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ monitor_id: select.value || null }),
+    });
+    if (generation !== recordPreviewGeneration || !$('recPreview')) return;
+    renderRecordingPreview(data.capture || {});
+  } catch (e) {
+    if (showError && generation === recordPreviewGeneration) {
+      const hint = $('recPreviewHint');
+      if (hint) hint.textContent = 'Не удалось получить кадр: ' + e.message;
+    }
+  } finally {
+    if (generation === recordPreviewGeneration) recordPreviewBusy = false;
+  }
+}
+
+async function initRecordingPreview() {
+  const generation = recordPreviewGeneration;
+  try {
+    const data = await api('/api/capture/check', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}',
+    });
+    const select = $('recMonitor');
+    if (!select || generation !== recordPreviewGeneration) return;
+    const monitors = data.monitors || [];
+    if (!monitors.length) {
+      select.innerHTML = '<option value="">Мониторы не найдены</option>';
+      if ($('recPreviewHint')) $('recPreviewHint').textContent = 'Мониторы не найдены.';
+      return;
+    }
+    const primary = (monitors.find(m => m.primary) || monitors[0]).id;
+    select.innerHTML = monitors.map(m => `<option value="${esc(m.id)}" ${m.id === primary ? 'selected' : ''}>${esc(m.name || m.id)} · ${m.width}×${m.height} · DPI ${m.dpi}</option>`).join('');
+    renderRecordingPreview(data.capture || {});
+    select.onchange = () => refreshRecordingPreview(true);
+    stopRecordPreview();
+    const activeGeneration = recordPreviewGeneration;
+    recordPreviewTimer = setInterval(() => {
+      if (activeGeneration !== recordPreviewGeneration || !$('recPreview')) { stopRecordPreview(); return; }
+      refreshRecordingPreview(false);
+    }, 1000);
+  } catch (e) {
+    if (generation === recordPreviewGeneration && $('recPreviewHint')) {
+      $('recPreviewHint').textContent = 'Предпросмотр недоступен: ' + e.message;
+    }
+  }
+}
+
 function openRecordModal(baseId) {
+  if (state.exactRecording || $('recbar').classList.contains('show')) {
+    toast('Запись уже идёт — сначала остановите её', 'err');
+    return;
+  }
+  stopRecordPreview();
+  const def = baseId
+    ? baseId + ' — новая'
+    : 'Запись ' + new Date().toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+  modal({
+    title: 'Новая запись',
+    body: `<div class="field"><label>Имя записи</label>
+             <input class="input" id="recTitle" maxlength="120" value="${esc(def)}"></div>
+           <div class="field"><label>Монитор</label>
+             <select class="input" id="recMonitor"><option value="">Загружаю мониторы…</option></select></div>
+           <div class="hint" id="recPreviewHint">Загружаю предпросмотр…</div>
+           <img class="capture-shot" id="recPreview" alt="Предпросмотр выбранного монитора" style="display:none">
+           <div class="rec-tips" style="margin-top:10px">
+             <div class="rt-title">Точная запись</div>
+             <div class="rt-row"><span class="rt-dot"></span>Пишется выбранный монитор в физических пикселях</div>
+             <div class="rt-row"><span class="rt-dot"></span>Кадры, ввод и наблюдения сохраняются в новый формат</div>
+             <div class="rt-row"><span class="rt-dot"></span>Остановка — кнопка в верхней плашке</div>
+           </div>
+           <div class="hint">Запись сохранит кадры, ввод и наблюдения. Регламент из неё можно будет запускать повторно.</div>`,
+    okText: 'Начать',
+    onOk: async () => {
+      const title = ($('recTitle').value || '').trim() || def;
+      const monitorId = $('recMonitor') ? $('recMonitor').value : '';
+      stopRecordPreview();
+      closeModal();
+      countdownThenExactRecord(title, monitorId || null);
+    }
+  });
+  initRecordingPreview();
+}
+
+function openLegacyRecordModal(baseId) {
   const def = baseId || 'rec_' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '').slice(0, 15);
   modal({
     title: 'Новая запись',
@@ -1231,6 +2251,77 @@ function openRecordModal(baseId) {
       countdownThenRecord(r.session_id, r.job_id);
     }
   });
+}
+
+function switchToLegacyRecord() {
+  stopRecordPreview();
+  closeModal();
+  openLegacyRecordModal();
+}
+
+function countdownThenExactRecord(title, displayId) {
+  let n = 3;
+  const label = $('countdown').querySelector('.lbl');
+  $('countdown').classList.add('show');
+  $('cdNum').textContent = n;
+  const t = setInterval(async () => {
+    n -= 1;
+    $('cdNum').textContent = n > 0 ? n : '●';
+    if (n > 0) return;
+    clearInterval(t);
+    if (label) label.textContent = 'запускаю запись…';
+    try {
+      const r = await api('/api/recordings/start', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ title, display_id: displayId || null }),
+      });
+      $('countdown').classList.remove('show');
+      state.exactRecording = r.recording;
+      showExactRecbar(r.recording.started_wall_ns);
+      toast('Запись пошла: ' + (r.recording.title || title), 'ok');
+    } catch (e) {
+      $('countdown').classList.remove('show');
+      toast(e.message, 'err');
+      await loadExactRecordingState();
+    } finally {
+      if (label) label.textContent = 'приготовьтесь — запись начнётся';
+    }
+  }, 900);
+}
+
+function showExactRecbar(startedWallNs) {
+  $('recbar').classList.add('show');
+  clearInterval(state.recTimer);
+  const startedMs = Math.floor(Number(startedWallNs || 0) / 1000000) || Date.now();
+  const tick = () => {
+    const sec = Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+    $('recTime').textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  };
+  tick();
+  state.recTimer = setInterval(tick, 1000);
+  $('recordBtn').disabled = true;
+}
+
+function hideExactRecbar() {
+  clearInterval(state.recTimer);
+  state.recTimer = null;
+  $('recbar').classList.remove('show');
+  $('recordBtn').disabled = false;
+}
+
+async function loadExactRecordingState() {
+  try {
+    const r = await api('/api/recordings/active');
+    if (r.active) {
+      if (!state.exactRecording || state.exactRecording.id !== r.recording.id) {
+        state.exactRecording = r.recording;
+        showExactRecbar(r.recording.started_wall_ns);
+      }
+    } else if (state.exactRecording) {
+      state.exactRecording = null;
+      hideExactRecbar();
+    }
+  } catch (e) { /* тихо */ }
 }
 
 function countdownThenRecord(sid, jobId) {
@@ -1257,33 +2348,72 @@ function countdownThenRecord(sid, jobId) {
 }
 
 $('recStop').onclick = async () => {
+  if (state.exactRecording) {
+    const btn = $('recStop');
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api('/api/recordings/stop', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}',
+      });
+      state.exactRecording = null;
+      hideExactRecbar();
+      toast('Запись сохранена', 'ok');
+      showRecordingResult(r);
+      loadPassiveMode().catch(() => {});
+    } catch (e) {
+      toast(e.message, 'err');
+      await loadExactRecordingState();
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    return;
+  }
   try {
     await api('/api/record/stop', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ session_id: state.selected || '' }) });
   } catch (e) { toast(e.message, 'err'); }
   clearInterval(state.recTimer);
   $('recbar').classList.remove('show');
-  setTimeout(loadSessions, 1200);
+  setTimeout(() => loadPassiveMode().catch(() => {}), 1200);
 };
 
 // ------------------------------------------------------------------ generate
 function openGenerateModal() {
-  const sid = state.selected;
-  if (!sid) { toast('Выберите сессию', 'err'); return; }
-  const d = state.detail || {};
-  const tpl = d.goal_template || d.goal || '';
+  if (state.drawerKind !== 'recording_v2' || !state.selected) {
+    toast('Сгенерировать регламент можно только из точной записи. Нажмите «Новая запись».', 'err');
+    return;
+  }
+  const defaultTitle = (state.detail && state.detail.title) || '';
+  openGenerateForRecording(state.selected, defaultTitle);
+}
+
+function openGenerateForRecording(recordingId, defaultTitle) {
+  const known = (state.passiveRecordings || []).find(rec => rec.id === recordingId);
+  const titleValue = defaultTitle || (known && known.title) || '';
   modal({
-    title: 'Генерация playbook',
-    body: `<div class="field"><label>Что должен сделать агент? (цель)</label>
-             <textarea class="input" id="goal" placeholder="Например: Открой Блокнот и напечатай: Automation works.">${esc(tpl)}</textarea></div>
-           <div class="hint">Цель может отличаться от демонстрации — так проверяется обобщение. Она запомнится как шаблон для этой сессии.</div>`,
+    title: 'Регламент из точной записи',
+    body: `<div class="field"><label>Название регламента (необязательно)</label>
+             <input class="input" id="v2GenerateTitle" value="${esc(titleValue)}" placeholder="Например: Погода в Яндексе"></div>
+           <div class="hint">Модель разберёт запись на структурированные шаги. Это может занять несколько минут.</div>`,
     okText: 'Сгенерировать',
     onOk: async () => {
-      const goal = $('goal').value.trim();
-      const r = await api('/api/generate', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ session_id: sid, goal }) });
-      $('overlay').classList.remove('show');
-      watchJob(r.job_id, 'Генерация playbook · ' + sid, () => {
-        loadSessions().then(() => loadDetail(sid, false)).then(() => toast('Playbook готов', 'ok'));
-      });
+      const title = ($('v2GenerateTitle')?.value || '').trim();
+      const btn = $('mOk');
+      if (btn) { btn.disabled = true; btn.textContent = 'Генерация…'; }
+      try {
+        const r = await api('/api/v2/recordings/' + encodeURIComponent(recordingId) + '/playbook', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({title})
+        });
+        closeModal();
+        toast('Регламент создан', 'ok');
+        setView('playbooks');
+        await loadPlaybooks();
+        loadPassiveMode().catch(() => {});
+        if (r.playbook && r.playbook.id) await openPlaybookModal(r.playbook.id);
+        return true;
+      } finally {
+        if (btn && $('v2GenerateTitle')) { btn.disabled = false; btn.textContent = 'Сгенерировать'; }
+      }
     }
   });
 }
@@ -1322,25 +2452,1552 @@ function openExecuteModal() {
   });
 }
 
+// ------------------------------------------------------------- live
+const LIVE_STATE_LABELS = {
+  idle: 'Готов', recording: 'Идёт запись', running: 'Выполняется', live: 'Live',
+  paused: 'Пауза', reviewing: 'Нужно подтверждение', stopped: 'Остановлен',
+};
+const LIVE_STATE_HINTS = {
+  idle: 'Live-пульт готов принять запрос.',
+  recording: 'Идёт запись действий пользователя.',
+  running: 'Агент выполняет регламент.',
+  live: 'Агент работает в реальном времени.',
+  paused: 'Действия приостановлены; сеанс можно продолжить.',
+  reviewing: 'Ожидается локальное подтверждение опасного действия.',
+  stopped: 'Сеанс завершён.',
+};
+const LIVE_KIND_LABELS = { live: 'Live', recording: 'Запись', run: 'Прогон' };
+const LIVE_ACTIVE_STATES = ['live', 'recording', 'running', 'paused', 'reviewing'];
+let liveBusy = false;
+let liveLoading = false;
+let liveSendBusy = false;
+let liveSnapshot = null;
+let liveConnectionLost = false;
+let liveEventLog = [];
+let liveWorkspaceId = '';
+let liveStoppedElapsed = null;
+let liveMonitorsLoaded = false;
+let liveMonitorLoading = false;
+let liveScreenBusy = false;
+let liveScreenVisualState = '';
+let liveScreenGeneration = 0;
+let liveScreenRetryAfter = 0;
+let liveRequestEpoch = 0;
+let liveControlsHtml = null;
+let liveMetaHtml = null;
+let liveHudShown = false;
+let liveAgentPointerSig = '';
+let liveAgentPulseTimer = 0;
+
+function liveButton(action, label, cls) {
+  const disabled = (liveBusy || liveConnectionLost || !liveCanManage()) ? ' disabled' : '';
+  return `<button type="button" class="btn ${cls || ''}" onclick="liveAction('${action}')"${disabled}>${label}</button>`;
+}
+
+function liveIsActiveState(st) {
+  return LIVE_ACTIVE_STATES.indexOf(st) !== -1;
+}
+
+function liveWorkspaceRole() {
+  const ws = state.workspace || (state.me && state.me.active_workspace) || null;
+  return ws ? String(ws.member_role || ws.role || '') : '';
+}
+
+function liveCanManage() {
+  const role = liveWorkspaceRole();
+  return !role || role === 'member' || role === 'admin' || role === 'owner';
+}
+
+function liveLogAdd(text) {
+  liveEventLog.unshift({at: Date.now(), text: String(text || '')});
+  if (liveEventLog.length > 24) liveEventLog.length = 24;
+}
+
+function liveLogTime(ts) {
+  return new Date(ts).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+}
+
+function renderLiveLog() {
+  const box = $('liveEvents');
+  if (!box) return;
+  if (!liveEventLog.length) {
+    box.innerHTML = '<div class="live-events-empty">Событий пока нет.</div>';
+    return;
+  }
+  box.innerHTML = liveEventLog.map(item =>
+    `<div class="live-event"><time>${esc(liveLogTime(item.at))}</time><span>${esc(item.text)}</span></div>`
+  ).join('');
+}
+
+function liveFormatDuration(ms) {
+  const total = Math.max(0, Math.floor((ms || 0) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h) return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function liveSessionStartMs(session) {
+  if (!session || !session.started_at) return NaN;
+  const value = Date.parse(session.started_at);
+  return isFinite(value) ? value : NaN;
+}
+
+function liveUpdateElapsed() {
+  const value = $('liveElapsedValue');
+  const wrap = $('liveElapsed');
+  if (!value || !wrap) return;
+  const session = liveSnapshot && liveSnapshot.session;
+  const started = liveSessionStartMs(session);
+  if (!isFinite(started)) {
+    value.textContent = '—';
+    wrap.classList.add('is-empty');
+    return;
+  }
+  if (liveSnapshot && liveSnapshot.state === 'stopped' && liveStoppedElapsed === null) {
+    value.textContent = '—';
+    wrap.classList.add('is-empty');
+    return;
+  }
+  wrap.classList.remove('is-empty');
+  const elapsed = (liveSnapshot && liveSnapshot.state === 'stopped' && liveStoppedElapsed !== null)
+    ? liveStoppedElapsed
+    : (Date.now() - started);
+  value.textContent = liveFormatDuration(elapsed);
+}
+
+function liveStartedLabel(iso) {
+  const date = new Date(iso || '');
+  if (isNaN(date.getTime())) return String(iso || '—');
+  return date.toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+}
+
+function liveTimeLabel(iso) {
+  const date = new Date(iso || '');
+  if (isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+}
+
+function livePendingRequest(live) {
+  const requests = (live && live.requests) || [];
+  return requests.find(item => item && (item.status === 'queued' || item.status === 'planning')) || null;
+}
+
+function liveActiveExecution(live) {
+  const executions = (live && live.executions) || [];
+  return executions.find(item => item && (item.status === 'queued' || item.status === 'running')) || null;
+}
+
+function liveTeachData(live) {
+  const teach = live && live.teaching;
+  return teach && typeof teach === 'object' ? teach : {steps: [], pending: null};
+}
+
+function liveTeachPending(live) {
+  const teach = liveTeachData(live);
+  const pending = teach.pending;
+  if (!pending) return null;
+  const executions = (live && live.executions) || [];
+  return {
+    pending: pending,
+    execution: executions.find(item => item && item.id === pending.execution_id) || null,
+  };
+}
+
+function liveComposerMode(live) {
+  const st = (live && live.state) || 'idle';
+  if (liveConnectionLost) {
+    return {enabled: false, label: 'Отправить →', note: 'Нет связи с агентом. Отправка недоступна.', warn: true};
+  }
+  if (!liveCanManage()) {
+    return {
+      enabled: false, label: 'Отправить →',
+      note: 'Роль «Наблюдатель»: запросы и управление недоступны — только просмотр.',
+      warn: true,
+    };
+  }
+  if (liveBusy || liveSendBusy) {
+    return {enabled: false, label: 'Отправляю…', note: 'Отправляю запрос агенту…', warn: false};
+  }
+  const pending = livePendingRequest(live);
+  if (pending) {
+    return {
+      enabled: false, label: 'Обработка…',
+      note: pending.status === 'queued'
+        ? 'Запрос в очереди — скоро начнётся анализ.'
+        : 'Агент смотрит на экран и готовит план…',
+      warn: false,
+    };
+  }
+  if (st === 'paused') {
+    return {enabled: false, label: 'Отправить →', note: 'Сеанс на паузе. Продолжите его, чтобы отправлять запросы.', warn: true};
+  }
+  if (st === 'reviewing') {
+    return {enabled: false, label: 'Отправить →', note: 'Ожидает локального подтверждения. Сначала решите его в локальном окне агента.', warn: true};
+  }
+  if (st === 'recording' || st === 'running') {
+    return {enabled: false, label: 'Отправить →', note: 'Сейчас идёт другой тип сеанса — Live-запросы недоступны.', warn: true};
+  }
+  const execution = liveActiveExecution(live);
+  if (execution) {
+    return {
+      enabled: false,
+      label: execution.status === 'queued' ? 'В очереди…' : 'Выполняется…',
+      note: execution.status === 'queued'
+        ? 'Задача на выполнение в очереди.'
+        : 'Агент выполняет задачу — результат появится в карточке «Шаги регламента».',
+      warn: false,
+    };
+  }
+  const taught = liveTeachPending(live);
+  if (taught) {
+    const status = taught.execution && taught.execution.status;
+    if (status === 'queued' || status === 'running') {
+      return {
+        enabled: false, label: 'Выполняется…',
+        note: 'Агент выполняет шаг — дождитесь результата.', warn: false,
+      };
+    }
+    if (status === 'done') {
+      return {
+        enabled: false, label: 'Шаг готов',
+        note: 'Шаг выполнен. Примите его или нажмите «Исправить» в карточке «Шаги регламента».',
+        warn: false,
+      };
+    }
+    // A failed/stopped/cancelled attempt (or a stale missing record) must not
+    // lock the composer forever: the next request replaces it and is tracked
+    // as the new attempt. Active and successfully completed steps stay locked.
+  }
+  if (st === 'idle' || st === 'stopped') {
+    return {enabled: true, label: 'Отправить →', note: 'Отправка запроса запустит новый Live-сеанс.', warn: false};
+  }
+  return {enabled: true, label: 'Отправить →', note: '', warn: false};
+}
+
+function renderLiveComposer(live) {
+  const mode = liveComposerMode(live);
+  const box = $('livePrompt');
+  const button = $('liveSendBtn');
+  const executeButton = $('liveExecuteBtn');
+  const note = $('liveComposerNote');
+  if (box) {
+    box.disabled = !mode.enabled;
+    if (liveConnectionLost) box.placeholder = 'Нет связи с агентом…';
+    else if (!liveCanManage()) box.placeholder = 'Только просмотр — отправка запросов недоступна…';
+    else if (live && live.state === 'paused') box.placeholder = 'Сеанс на паузе — продолжите его, чтобы написать запрос…';
+    else if (live && live.state === 'reviewing') box.placeholder = 'Ожидает локального подтверждения…';
+    else if (live && (live.state === 'recording' || live.state === 'running')) box.placeholder = 'Live-запросы недоступны в этом типе сеанса';
+    else if (live && live.teaching && live.teaching.pending) {
+      const tp = liveTeachPending(live);
+      const ps = tp && tp.execution && tp.execution.status;
+      if (ps === 'done') box.placeholder = 'Шаг выполнен — примите его или нажмите «Исправить»…';
+      else if (ps === 'queued' || ps === 'running') box.placeholder = 'Агент выполняет шаг…';
+      else box.placeholder = 'Опишите шаг ещё раз — прошлая попытка не выполнена…';
+    }
+    else box.placeholder = 'Что сделать? Например: найди в открытом окне нужную информацию…';
+  }
+  if (button) {
+    button.disabled = !mode.enabled;
+    button.textContent = liveSendBusy
+      ? 'Отправляю…'
+      : (livePendingRequest(live) ? 'Обработка…' : 'План');
+  }
+  if (executeButton) {
+    executeButton.disabled = !mode.enabled;
+    const execution = liveActiveExecution(live);
+    if (liveSendBusy) executeButton.textContent = 'Отправляю…';
+    else if (execution) executeButton.textContent = execution.status === 'queued' ? 'В очереди…' : 'Выполняется…';
+    else if (live && live.teaching && live.teaching.pending) {
+      const tp = liveTeachPending(live);
+      const ps = tp && tp.execution && tp.execution.status;
+      executeButton.textContent = ps === 'done' ? 'Шаг ждёт решения' : 'Выполнить шаг →';
+    }
+    else executeButton.textContent = 'Выполнить шаг →';
+  }
+  if (note) {
+    note.textContent = mode.note || '';
+    note.className = 'live-composer-state' + (mode.warn ? ' is-warn' : '');
+  }
+  document.querySelectorAll('.live-suggestion').forEach(function (item) {
+    item.disabled = !mode.enabled;
+  });
+}
+
+function liveRequestHtml(req) {
+  const status = String(req.status || '');
+  const when = liveTimeLabel(req.created_at);
+  const text = String(req.text || '');
+  let agent = '';
+  if (status === 'queued' || status === 'planning') {
+    const pendingText = status === 'queued'
+      ? 'Запрос принят. Жду очередь…'
+      : 'Смотрю на экран и собираю план…';
+    agent = `<div class="live-msg agent pending">
+      <div class="live-msg-head"><span>Агент · план</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">${esc(pendingText)}</div>
+      <div class="live-thinking" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>`;
+  } else if (status === 'failed') {
+    agent = `<div class="live-msg agent failed">
+      <div class="live-msg-head"><span>Агент · ошибка</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">${esc(req.error || 'Не удалось подготовить план.')}</div>
+      <button type="button" class="btn sm ghost live-retry" onclick="retryLiveRequest('${esc(req.id || '')}')">Повторить</button>
+    </div>`;
+  } else if (status === 'cancelled') {
+    const why = String(req.error || 'сеанс остановлен').trim();
+    agent = `<div class="live-msg agent cancelled">
+      <div class="live-msg-head"><span>Агент · отменено</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">Обработка отменена: ${esc(why)}</div>
+    </div>`;
+  } else if (status === 'ready') {
+    const reply = req.reply || {};
+    const summary = String(reply.summary || '').trim();
+    const steps = Array.isArray(reply.steps) ? reply.steps.map(item => String(item || '').trim()).filter(Boolean) : [];
+    const clarification = String(reply.clarification || '').trim();
+    const stepsHtml = steps.length
+      ? `<ol class="live-plan-steps">${steps.map(item => `<li>${esc(item)}</li>`).join('')}</ol>`
+      : '';
+    const clarificationHtml = clarification
+      ? `<div class="live-plan-clarify">Уточнение: ${esc(clarification)}</div>`
+      : '';
+    agent = `<div class="live-msg agent ready">
+      <div class="live-msg-head"><span>Агент · план</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">${esc(summary || 'План не содержит описания.')}</div>
+      ${stepsHtml}${clarificationHtml}
+    </div>`;
+  } else {
+    agent = `<div class="live-msg agent">
+      <div class="live-msg-head"><span>Агент · план</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">Ожидаю результат…</div>
+    </div>`;
+  }
+  return `<div class="live-turn">
+    <div class="live-msg user">
+      <div class="live-msg-head"><span>Вы</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">${esc(text)}</div>
+    </div>${agent}</div>`;
+}
+
+function liveExecutionStepsHtml(steps) {
+  if (!Array.isArray(steps) || !steps.length) return '';
+  const labels = {
+    executed: 'выполнено', completed: 'завершено', failed: 'ошибка',
+    stopped: 'остановлено', cancelled: 'отклонено',
+  };
+  const items = steps.map(raw => {
+    const step = raw || {};
+    const summary = String(step.summary || step.action_type || 'Шаг');
+    const status = String(step.status || '');
+    const label = labels[status] || status;
+    return `<li>${esc(summary)}${label ? ` <span class="live-exec-state">${esc(label)}</span>` : ''}</li>`;
+  }).join('');
+  return `<ol class="live-plan-steps live-exec-steps">${items}</ol>`;
+}
+
+function liveExecutionHtml(exec) {
+  const status = String(exec.status || '');
+  const when = liveTimeLabel(exec.created_at);
+  const text = String(exec.text || '');
+  const stepsHtml = liveExecutionStepsHtml(exec.steps);
+  let body = '';
+  if (status === 'queued' || status === 'running') {
+    const pendingText = status === 'queued'
+      ? 'Задача принята. Жду запуск…'
+      : 'Агент действует: смотрит экран и выполняет шаги…';
+    body = `<div class="live-msg-text">${esc(pendingText)}</div>
+      <div class="live-thinking" aria-hidden="true"><i></i><i></i><i></i></div>`;
+  } else if (status === 'done') {
+    body = `<div class="live-msg-text">${esc(exec.summary || 'Задача выполнена.')}</div>${stepsHtml}`;
+  } else if (status === 'failed') {
+    body = `<div class="live-msg-text">${esc(exec.error || 'Не удалось выполнить задачу.')}</div>${stepsHtml}`;
+  } else if (status === 'stopped') {
+    body = `<div class="live-msg-text">${esc(exec.error || 'Выполнение остановлено.')}</div>${stepsHtml}`;
+  } else if (status === 'cancelled') {
+    body = `<div class="live-msg-text">${esc(exec.error || 'Действие не подтверждено.')}</div>${stepsHtml}`;
+  } else {
+    body = '<div class="live-msg-text">Ожидаю результат…</div>';
+  }
+  const stateClass = status === 'done' ? ' ready'
+    : (status === 'failed' ? ' failed'
+      : (status === 'queued' || status === 'running' ? ' pending'
+        : (status === 'stopped' || status === 'cancelled' ? ' cancelled' : '')));
+  return `<div class="live-turn">
+    <div class="live-msg user">
+      <div class="live-msg-head"><span>Вы</span><time>${esc(when)}</time></div>
+      <div class="live-msg-text">${esc(text)}</div>
+    </div>
+    <div class="live-msg agent${stateClass}">
+      <div class="live-msg-head"><span>Агент · выполнение</span><time>${esc(when)}</time></div>
+      ${body}
+    </div>
+  </div>`;
+}
+
+function renderLiveTranscript(live) {
+  const host = $('liveTranscript');
+  if (!host) return;
+  const source = (live && Array.isArray(live.requests)) ? live.requests.slice() : [];
+  const requests = source.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  const executions = ((live && Array.isArray(live.executions)) ? live.executions.slice() : [])
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  const entries = [
+    ...requests.map(item => ({kind: 'request', at: item.created_at || '', item})),
+    ...executions.map(item => ({kind: 'execution', at: item.created_at || '', item})),
+  ].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const count = $('liveReqCount');
+  if (count) count.textContent = String(entries.length);
+  const signature = JSON.stringify({requests, executions});
+  if (host.dataset.renderSig === signature) return;
+  host.dataset.renderSig = signature;
+  if (!entries.length) {
+    host.innerHTML = '<div class="live-transcript-empty">Пока пусто. Опишите задачу — здесь появится план или ход выполнения.</div>';
+    host.dataset.count = '0';
+    return;
+  }
+  const previousCount = intValue(host.dataset.count);
+  const nearBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 100;
+  host.innerHTML = entries.map(entry =>
+    entry.kind === 'execution' ? liveExecutionHtml(entry.item) : liveRequestHtml(entry.item)
+  ).join('');
+  host.dataset.count = String(entries.length);
+  if (nearBottom || entries.length > previousCount) host.scrollTop = host.scrollHeight;
+}
+
+function intValue(value) {
+  const parsed = parseInt(value || '0', 10);
+  return isFinite(parsed) ? parsed : 0;
+}
+
+function liveScreenResetData() {
+  liveMonitorsLoaded = false;
+  liveMonitorLoading = false;
+  liveScreenBusy = false;
+  liveScreenVisualState = '';
+  liveScreenGeneration += 1;
+  liveScreenRetryAfter = 0;
+  const img = $('liveScreenImg');
+  if (img) { img.hidden = true; img.removeAttribute('src'); }
+  const select = $('liveMonitor');
+  if (select) {
+    select.disabled = true;
+    select.innerHTML = '<option value="">Основной монитор</option>';
+  }
+  const dims = $('liveScreenDims');
+  if (dims) dims.textContent = '';
+}
+
+function liveSetScreenOverlay(title, text) {
+  const overlay = $('liveScreenOverlay');
+  if (overlay) overlay.hidden = false;
+  const titleEl = $('liveScreenOverlayTitle');
+  const textEl = $('liveScreenOverlayText');
+  if (titleEl) titleEl.textContent = title;
+  if (textEl) textEl.textContent = text;
+}
+
+function liveSetScreenHint(text) {
+  const el = $('liveScreenHint');
+  if (el) el.textContent = text;
+}
+
+function renderLiveScreenState(st) {
+  if (!liveCanManage()) {
+    liveScreenVisualState = 'viewer';
+    liveScreenGeneration += 1;
+    const viewerImg = $('liveScreenImg');
+    if (viewerImg) { viewerImg.hidden = true; viewerImg.removeAttribute('src'); }
+    const viewerTag = $('liveScreenTag');
+    if (viewerTag) viewerTag.hidden = true;
+    const viewerSelect = $('liveMonitor');
+    if (viewerSelect) viewerSelect.disabled = true;
+    const viewerDims = $('liveScreenDims');
+    if (viewerDims) viewerDims.textContent = '';
+    liveSetScreenOverlay('Только просмотр', 'Предпросмотр экрана и управление доступны участникам рабочего пространства.');
+    liveSetScreenHint('Роль «Наблюдатель»: предпросмотр экрана недоступен.');
+    return;
+  }
+  if (liveScreenVisualState === st) return;
+  liveScreenVisualState = st;
+  const img = $('liveScreenImg');
+  const overlay = $('liveScreenOverlay');
+  const tag = $('liveScreenTag');
+  const select = $('liveMonitor');
+  if (!img) return;
+  const active = st === 'live' || st === 'recording' || st === 'running' || st === 'paused' || st === 'reviewing';
+  if (active) {
+    const fetching = st === 'live' || st === 'recording' || st === 'running';
+    if (!fetching) liveScreenGeneration += 1;
+    if (tag) {
+      tag.hidden = false;
+      tag.dataset.kind = st === 'paused' ? 'paused' : (st === 'reviewing' ? 'review' : 'live');
+      tag.textContent = st === 'paused' ? 'ПАУЗА' : (st === 'reviewing' ? 'ПОДТВЕРЖДЕНИЕ' : 'LIVE');
+    }
+    if (select) select.disabled = !(liveMonitorsLoaded && fetching);
+    liveSetScreenHint('Локальный предпросмотр, без сохранения.');
+    if (!img.getAttribute('src')) {
+      if (st === 'paused') liveSetScreenOverlay('Сеанс на паузе', 'Продолжите сеанс, чтобы обновить экран.');
+      else if (st === 'reviewing') liveSetScreenOverlay('Ожидает подтверждения', 'Экран обновится после локального подтверждения.');
+      else liveSetScreenOverlay('Получаю экран…', 'Первый кадр с выбранного монитора.');
+      if (fetching) setTimeout(liveScreenTick, 0);
+    } else if (fetching && overlay) {
+      overlay.hidden = true;
+    }
+  } else {
+    liveScreenGeneration += 1;
+    img.hidden = true;
+    img.removeAttribute('src');
+    if (tag) tag.hidden = true;
+    if (select) select.disabled = true;
+    const dims = $('liveScreenDims');
+    if (dims) dims.textContent = '';
+    liveSetScreenHint('Локальный предпросмотр, без сохранения.');
+    if (st === 'offline') {
+      liveSetScreenOverlay('Нет связи с агентом', 'Не удалось получить состояние. Проверяю снова…');
+      liveSetScreenHint('Нет связи с агентом.');
+    } else if (st === 'stopped') {
+      liveSetScreenOverlay('Сеанс завершён', 'Новый кадр появится в следующем Live-сеансе.');
+    } else {
+      liveSetScreenOverlay('Экран появится после запуска Live', 'Запустите сеанс или отправьте запрос — предпросмотр включится автоматически.');
+    }
+  }
+}
+
+function renderLiveScreenCapture(capture) {
+  if (!capture || !capture.png_base64) return false;
+  const img = $('liveScreenImg');
+  if (!img) return false;
+  img.src = 'data:image/png;base64,' + capture.png_base64;
+  img.hidden = false;
+  const overlay = $('liveScreenOverlay');
+  if (overlay) overlay.hidden = true;
+  const dims = $('liveScreenDims');
+  if (dims) dims.textContent = capture.width && capture.height ? `${capture.width}×${capture.height}` : '';
+  liveScreenRetryAfter = 0;
+  liveSetScreenHint('Локальный предпросмотр, без сохранения.');
+  livePositionAgentCursor();
+  return true;
+}
+
+async function liveLoadMonitors() {
+  if (liveMonitorLoading) return;
+  if (!liveCanManage()) return;
+  liveMonitorLoading = true;
+  try {
+    const data = await api('/api/capture/check', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}',
+    });
+    const monitors = Array.isArray(data.monitors) ? data.monitors : [];
+    if (!liveSnapshot || !['live', 'recording', 'running'].includes(liveSnapshot.state)) return;
+    const select = $('liveMonitor');
+    if (select && monitors.length) {
+      const previous = select.value;
+      select.innerHTML = monitors.map(item => {
+        const primary = item.primary ? 'Основной · ' : '';
+        return `<option value="${esc(item.id)}">${esc(primary + (item.name || item.id))} · ${item.width}×${item.height}</option>`;
+      }).join('');
+      if (monitors.some(item => item.id === previous)) select.value = previous;
+      else {
+        const primary = monitors.find(item => item.primary) || monitors[0];
+        select.value = primary.id;
+      }
+      select.disabled = false;
+    }
+    liveMonitorsLoaded = true;
+    renderLiveScreenCapture(data.capture || {});
+    if (!monitors.length) liveSetScreenHint('Мониторы не найдены.');
+  } catch (e) {
+    liveScreenRetryAfter = Date.now() + 3000;
+    liveSetScreenHint('Не удалось получить экран: ' + e.message);
+  } finally {
+    liveMonitorLoading = false;
+  }
+}
+
+async function liveScreenTick() {
+  if (state.view !== 'live' || liveConnectionLost || !liveSnapshot || document.hidden) return;
+  if (!liveCanManage()) return;
+  if (!['live', 'recording', 'running'].includes(liveSnapshot.state)) return;
+  if (liveScreenBusy || liveMonitorLoading) return;
+  if (Date.now() < liveScreenRetryAfter) return;
+  if (!liveMonitorsLoaded) {
+    await liveLoadMonitors();
+    return;
+  }
+  liveScreenBusy = true;
+  const generation = liveScreenGeneration;
+  try {
+    const select = $('liveMonitor');
+    const data = await api('/api/capture/preview', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({monitor_id: (select && select.value) || null}),
+    });
+    if (generation !== liveScreenGeneration) return;
+    if (liveSnapshot && ['live', 'recording', 'running'].includes(liveSnapshot.state)) {
+      renderLiveScreenCapture(data.capture || {});
+    }
+  } catch (e) {
+    liveScreenRetryAfter = Date.now() + 3000;
+    liveSetScreenHint('Не удалось получить кадр: ' + e.message);
+  } finally {
+    liveScreenBusy = false;
+  }
+}
+
+function liveMonitorChanged() {
+  if (!liveMonitorsLoaded) return;
+  if (!liveCanManage()) return;
+  liveScreenGeneration += 1;
+  liveScreenRetryAfter = 0;
+  liveSetScreenHint('Загружаю выбранный монитор…');
+  liveScreenTick();
+}
+
+async function sendLiveRequest(options) {
+  if (liveSendBusy || liveBusy) return;
+  const override = options && typeof options === 'object' ? options : null;
+  const box = $('livePrompt');
+  const draft = box ? String(box.value || '').trim() : '';
+  const text = override && override.text !== undefined ? String(override.text || '').trim() : draft;
+  if (!text) {
+    toast('Опишите задачу для агента', 'err');
+    if (box && !override) box.focus();
+    return;
+  }
+  if (!liveSnapshot) {
+    toast('Состояние Live ещё загружается', 'err');
+    return;
+  }
+  const mode = liveComposerMode(liveSnapshot);
+  if (!mode.enabled) {
+    toast(mode.note || 'Сейчас нельзя отправить запрос', 'err');
+    return;
+  }
+  liveSendBusy = true;
+  liveRequestEpoch += 1;
+  renderLive(liveSnapshot);
+  try {
+    const select = $('liveMonitor');
+    const monitorId = override && override.monitorId !== undefined
+      ? override.monitorId
+      : ((select && select.value) || null);
+    const result = await api('/api/live/request', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text: text, monitor_id: monitorId}),
+    });
+    liveRequestEpoch += 1;
+    if (box && !override) box.value = '';
+    liveLogAdd('Запрос отправлен');
+    renderLive(result.live || liveSnapshot);
+    const host = $('liveTranscript');
+    if (host) host.scrollTop = host.scrollHeight;
+  } catch (e) {
+    liveRequestEpoch += 1;
+    toast(e.message || 'Не удалось отправить запрос', 'err');
+    await loadLive();
+  } finally {
+    liveSendBusy = false;
+    if (liveSnapshot) renderLive(liveSnapshot);
+  }
+}
+
+function retryLiveRequest(requestId) {
+  if (liveBusy || liveSendBusy || !liveSnapshot) return;
+  if (!liveCanManage()) {
+    toast('Роль «Наблюдатель»: отправка запросов недоступна', 'err');
+    return;
+  }
+  const mode = liveComposerMode(liveSnapshot);
+  if (!mode.enabled) {
+    toast(mode.note || 'Сейчас нельзя отправить запрос', 'err');
+    return;
+  }
+  const request = (liveSnapshot.requests || []).find(item => item && item.id === requestId);
+  if (!request) return;
+  return sendLiveRequest({text: request.text, monitorId: request.monitor_id || null});
+}
+
+async function executeLiveRequest(options) {
+  if (liveSendBusy || liveBusy) return;
+  const override = options && typeof options === 'object' ? options : null;
+  const box = $('livePrompt');
+  const draft = box ? String(box.value || '').trim() : '';
+  const text = override && override.text !== undefined ? String(override.text || '').trim() : draft;
+  if (!text) {
+    toast('Опишите задачу для агента', 'err');
+    if (box && !override) box.focus();
+    return;
+  }
+  if (!liveSnapshot) {
+    toast('Состояние Live ещё загружается', 'err');
+    return;
+  }
+  const mode = liveComposerMode(liveSnapshot);
+  if (!mode.enabled) {
+    toast(mode.note || 'Сейчас нельзя выполнить задачу', 'err');
+    return;
+  }
+  liveSendBusy = true;
+  liveRequestEpoch += 1;
+  renderLive(liveSnapshot);
+  try {
+    const select = $('liveMonitor');
+    const monitorId = override && override.monitorId !== undefined
+      ? override.monitorId
+      : ((select && select.value) || null);
+    const result = await api('/api/live/execute', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text: text, monitor_id: monitorId}),
+    });
+    liveRequestEpoch += 1;
+    if (box && !override) box.value = '';
+    liveLogAdd('Задача на выполнение отправлена');
+    renderLive(result.live || liveSnapshot);
+    const host = $('liveTranscript');
+    if (host) host.scrollTop = host.scrollHeight;
+    return true;
+  } catch (e) {
+    liveRequestEpoch += 1;
+    toast(e.message || 'Не удалось запустить выполнение', 'err');
+    await loadLive();
+    return false;
+  } finally {
+    liveSendBusy = false;
+    if (liveSnapshot) renderLive(liveSnapshot);
+  }
+}
+
+function renderLiveDock(live) {
+  const dock = $('liveDock');
+  if (!dock) return;
+  const active = liveIsActiveState(live && live.state)
+    || !!liveActiveExecution(live) || !!livePendingRequest(live);
+  const show = state.view !== 'live' && active && liveCanManage();
+  dock.hidden = !show;
+  if (!show) return;
+  const mode = liveComposerMode(live);
+  const execution = liveActiveExecution(live);
+  const stateLabel = LIVE_STATE_LABELS[live && live.state] || (live && live.state) || 'Live';
+  const stateEl = $('liveDockState');
+  if (stateEl) stateEl.textContent = execution
+    ? (execution.status === 'queued' ? 'В очереди' : 'Выполняется')
+    : stateLabel;
+  const input = $('liveDockPrompt');
+  if (input) {
+    input.disabled = !mode.enabled;
+    input.placeholder = mode.enabled ? 'Запрос агенту…' : (mode.note || 'Сейчас нельзя отправить запрос');
+  }
+  const send = $('liveDockSend');
+  if (send) send.disabled = !mode.enabled;
+  const dot = $('liveDockDot');
+  if (dot) dot.className = 'dot' + (liveConnectionLost ? ' err' : (mode.enabled ? ' ok pulse' : ''));
+}
+
+async function sendLiveDockRequest() {
+  if (liveSendBusy || liveBusy) return;
+  const input = $('liveDockPrompt');
+  if (!input) return;
+  const text = String(input.value || '').trim();
+  if (!text) {
+    toast('Опишите задачу для агента', 'err');
+    input.focus();
+    return;
+  }
+  const ok = await executeLiveRequest({text: text});
+  if (ok === true) input.value = '';
+}
+
+function liveSyncHud(live) {
+  if (typeof window === 'undefined' || !window.pywebview || !window.pywebview.api) return;
+  const active = liveIsActiveState(live && live.state)
+    || !!liveActiveExecution(live) || !!livePendingRequest(live);
+  if (liveHudShown === active) return;
+  liveHudShown = active;
+  try {
+    const api = window.pywebview.api;
+    const result = active
+      ? (api.show_hud ? api.show_hud() : null)
+      : (api.hide_hud ? api.hide_hud() : null);
+    if (result && typeof result.catch === 'function') result.catch(function () {});
+  } catch (e) { /* HUD bridge is optional outside the desktop shell */ }
+}
+
+let teachBusy = false;
+
+function renderTeachCard(live) {
+  const card = $('liveTeachCard');
+  if (!card) return;
+  const teach = liveTeachData(live);
+  const steps = Array.isArray(teach.steps) ? teach.steps : [];
+  const pending = teach.pending || null;
+  const zone = $('teachZone');
+  const list = $('teachSteps');
+  const count = $('teachStepCount');
+  const generate = $('teachGenerateBtn');
+  const reset = $('teachResetBtn');
+  const hintEl = $('teachHint');
+  const activeExecution = liveActiveExecution(live);
+
+  if (count) {
+    const n = steps.length;
+    const tail10 = n % 10;
+    const tail100 = n % 100;
+    const word = tail10 === 1 && tail100 !== 11 ? 'шаг'
+      : (tail10 >= 2 && tail10 <= 4 && (tail100 < 10 || tail100 >= 20) ? 'шага' : 'шагов');
+    count.textContent = n ? `${n} ${word}` : '0 шагов';
+  }
+  let hint = steps.length
+    ? 'Следующий шаг — в поле выше. Когда закончите, сгенерируйте регламент.'
+    : 'Начните с первого шага. Принятые шаги станут регламентом.';
+
+  if (zone) {
+    if (pending) {
+      const found = liveTeachPending(live);
+      const execution = found && found.execution;
+      const status = execution && execution.status;
+      if (!execution || status === 'queued' || status === 'running') {
+        zone.innerHTML = `<div class="teach-pending">
+          <div class="teach-pending-kicker">Шаг выполняется</div>
+          <div class="teach-pending-text">${esc(pending.instruction || '')}</div>
+          <div class="hint">Агент выполняет шаг — дождитесь результата.</div>
+        </div>`;
+        hint = 'Агент выполняет шаг — дождитесь результата.';
+      } else if (status === 'done') {
+        zone.innerHTML = `<div class="teach-pending done">
+          <div class="teach-pending-kicker">Шаг выполнен — проверьте результат</div>
+          <div class="teach-pending-text">${esc(pending.instruction || '')}</div>
+          <div class="teach-pending-outcome">${esc(execution.summary || 'Агент сообщил, что шаг выполнен.')}</div>
+          ${liveCanManage() ? `<div class="teach-pending-actions">
+            <button class="btn primary sm" type="button" onclick="acceptTeachStep('${esc(execution.id)}')">Принять шаг</button>
+            <button class="btn sm ghost" type="button" onclick="dismissTeachStep()">Исправить</button>
+          </div>` : ''}
+        </div>`;
+        hint = 'Шаг выполнен. Примите его — он добавится в память и регламент.';
+      } else {
+        const errorText = (execution && execution.error) || 'Шаг не завершён';
+        zone.innerHTML = `<div class="teach-pending error">
+          <div class="teach-pending-kicker">Шаг не выполнен</div>
+          <div class="teach-pending-text">${esc(pending.instruction || '')}</div>
+          <div class="teach-pending-outcome">${esc(errorText)}</div>
+          ${liveCanManage() ? `<div class="teach-pending-actions">
+            <button class="btn primary sm" type="button" onclick="retryTeachStep()">Повторить</button>
+            <button class="btn sm ghost" type="button" onclick="dismissTeachStep()">Исправить запрос</button>
+          </div>` : ''}
+        </div>`;
+        hint = 'Шаг не выполнен. Повторите или исправьте запрос.';
+      }
+    } else {
+      zone.innerHTML = '';
+    }
+  }
+
+  if (list) {
+    list.innerHTML = steps.map((step, index) => `
+      <div class="teach-step">
+        <div class="teach-step-num">${index + 1}</div>
+        <div class="teach-step-body">
+          <div class="teach-step-title">${esc(step.instruction || step.title || '')}</div>
+          ${step.expected ? `<div class="teach-step-expected">${esc(step.expected)}</div>` : ''}
+        </div>
+        ${liveCanManage() ? `<button class="teach-step-del" type="button" onclick="removeTeachStep('${esc(step.id || '')}')" title="Убрать шаг">×</button>` : ''}
+      </div>`).join('');
+  }
+
+  if (generate) generate.disabled = !liveCanManage() || !!pending || !steps.length || !!activeExecution;
+  if (reset) reset.disabled = !liveCanManage() || !!activeExecution || (!steps.length && !pending);
+  if (!liveCanManage()) hint = 'Роль «Наблюдатель»: шаги доступны только для просмотра.';
+  if (hintEl) hintEl.textContent = hint;
+}
+
+async function acceptTeachStep(executionId) {
+  if (teachBusy) return;
+  teachBusy = true;
+  try {
+    const r = await api('/api/agent/session/accept', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({execution_id: executionId})
+    });
+    liveLogAdd('Шаг принят в регламент');
+    toast('Шаг добавлен в регламент', 'ok');
+    renderLive(r.live || liveSnapshot);
+    const box = $('livePrompt');
+    if (box && liveComposerMode(liveSnapshot).enabled) box.focus();
+  } catch (e) {
+    toast(e.message, 'err');
+    await loadLive();
+  } finally {
+    teachBusy = false;
+  }
+}
+
+async function dismissTeachStep() {
+  if (teachBusy) return;
+  const found = liveTeachPending(liveSnapshot);
+  if (!found) return;
+  const instruction = found.pending.instruction || '';
+  teachBusy = true;
+  try {
+    const r = await api('/api/agent/session/dismiss', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({execution_id: found.pending.execution_id || ''})
+    });
+    liveLogAdd('Шаг отправлен на исправление');
+    renderLive(r.live || liveSnapshot);
+    const box = $('livePrompt');
+    if (box) {
+      box.value = instruction;
+      box.focus();
+    }
+    toast('Измените текст шага и выполните его снова', '');
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    teachBusy = false;
+  }
+}
+
+async function retryTeachStep() {
+  if (teachBusy) return;
+  const found = liveTeachPending(liveSnapshot);
+  if (!found) return;
+  const instruction = found.pending.instruction || '';
+  teachBusy = true;
+  try {
+    const r = await api('/api/agent/session/dismiss', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({execution_id: found.pending.execution_id || ''})
+    });
+    renderLive(r.live || liveSnapshot);
+  } catch (e) {
+    toast(e.message, 'err');
+    return;
+  } finally {
+    teachBusy = false;
+  }
+  await executeLiveRequest({text: instruction});
+}
+
+async function removeTeachStep(stepId) {
+  if (teachBusy || !stepId) return;
+  teachBusy = true;
+  try {
+    const r = await api('/api/agent/session/remove-step', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({step_id: stepId})
+    });
+    renderLive(r.live || liveSnapshot);
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    teachBusy = false;
+  }
+}
+
+function resetTeachSession() {
+  const teach = liveTeachData(liveSnapshot);
+  const steps = Array.isArray(teach.steps) ? teach.steps : [];
+  if (!steps.length && !teach.pending) return;
+  modal({
+    title: 'Новое обучение',
+    body: `<div class="hint">Очистить память учебной сессии (${steps.length} принятых шагов)? Уже созданные регламенты не изменятся.</div>`,
+    okText: 'Начать заново',
+    onOk: async () => {
+      const r = await api('/api/agent/session/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+      });
+      renderLive(r.live || liveSnapshot);
+      const box = $('livePrompt');
+      if (box) box.value = '';
+      liveLogAdd('Новое обучение начато');
+      toast('Новое обучение начато', 'ok');
+    }
+  });
+}
+
+function openTeachPlaybookModal() {
+  const teach = liveTeachData(liveSnapshot);
+  const steps = Array.isArray(teach.steps) ? teach.steps : [];
+  if (!steps.length) {
+    toast('Сначала примите хотя бы один выполненный шаг', 'err');
+    return;
+  }
+  if (teach.pending) {
+    toast('Сначала примите или исправьте текущий шаг', 'err');
+    return;
+  }
+  const defaultTitle = 'Регламент ' + new Date().toLocaleString('ru-RU', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+  });
+  const defaultGoal = teach.goal || steps.map(step => step.instruction || '').filter(Boolean).join(' → ').slice(0, 600);
+  modal({
+    title: 'Новый регламент из обучения',
+    body: `<div class="field"><label>Название регламента</label>
+             <input class="input" id="teachPbTitle" value="${esc(defaultTitle)}" maxlength="200"></div>
+           <div class="field"><label>Цель регламента</label>
+             <textarea class="input" id="teachPbGoal" rows="3" maxlength="2000">${esc(defaultGoal)}</textarea></div>
+           <div class="hint">В регламент войдут ${steps.length} принятых шагов. Их можно будет открыть в разделе «Регламенты» и запускать снова.</div>`,
+    okText: 'Сгенерировать',
+    onOk: async () => {
+      const title = ($('teachPbTitle') && $('teachPbTitle').value || '').trim();
+      const goal = ($('teachPbGoal') && $('teachPbGoal').value || '').trim();
+      const btn = $('mOk');
+      if (btn) { btn.disabled = true; btn.textContent = 'Собираю…'; }
+      try {
+        const r = await api('/api/agent/session/playbook', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({title: title, goal: goal})
+        });
+        closeModal();
+        liveLogAdd('Регламент создан из шагов обучения');
+        toast('Регламент создан', 'ok');
+        renderLive(r.live || liveSnapshot);
+        setView('playbooks');
+        await loadPlaybooks();
+        if (r.playbook && r.playbook.id) await openPlaybookModal(r.playbook.id);
+        return true;
+      } finally {
+        if (btn && $('teachPbTitle')) { btn.disabled = false; btn.textContent = 'Сгенерировать'; }
+      }
+    }
+  });
+}
+
+function liveAgentActionLabel(action) {
+  const kind = action && action.type;
+  if (kind === 'click') return 'Клик';
+  if (kind === 'type') return 'Ввод текста';
+  if (kind === 'press_key') return 'Клавиши';
+  if (kind === 'scroll') return 'Прокрутка';
+  if (kind === 'wait') return 'Ожидание';
+  return 'Агент';
+}
+
+function liveAgentProgress(live) {
+  const active = liveActiveExecution(live);
+  if (!active) return null;
+  const steps = Array.isArray(active.steps) ? active.steps : [];
+  let point = null;
+  let pointIndex = -1;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const action = steps[i] && steps[i].action;
+    if (action && typeof action.x === 'number' && typeof action.y === 'number'
+        && (action.type === 'click' || action.type === 'scroll')) {
+      point = {x: action.x, y: action.y};
+      pointIndex = i;
+      break;
+    }
+  }
+  const lastStep = steps.length ? steps[steps.length - 1] : null;
+  const lastAction = lastStep && lastStep.action ? lastStep.action : null;
+  return {
+    active: active,
+    steps: steps,
+    point: point,
+    pointIndex: pointIndex,
+    lastStep: lastStep,
+    lastAction: lastAction,
+    label: liveAgentActionLabel(lastAction),
+  };
+}
+
+function liveScreenImageBox() {
+  const host = $('liveScreen');
+  const img = $('liveScreenImg');
+  if (!host || !img || img.hidden) return null;
+  const cw = host.clientWidth || 0;
+  const ch = host.clientHeight || 0;
+  const iw = img.naturalWidth || 0;
+  const ih = img.naturalHeight || 0;
+  if (!(cw > 0 && ch > 0 && iw > 0 && ih > 0)) return null;
+  const scale = Math.min(cw / iw, ch / ih);
+  return {
+    cw: cw, ch: ch, w: iw * scale, h: ih * scale,
+    ox: (cw - iw * scale) / 2, oy: (ch - ih * scale) / 2,
+  };
+}
+
+function liveAgentPointPixels(info) {
+  if (!info || !info.point) return null;
+  const box = liveScreenImageBox();
+  if (!box) return null;
+  return {
+    x: box.ox + (info.point.x / 1000) * box.w,
+    y: box.oy + (info.point.y / 1000) * box.h,
+  };
+}
+
+function livePositionAgentCursor(live) {
+  live = live || liveSnapshot;
+  const pointer = $('liveAgentPointer');
+  if (!pointer || !live) return;
+  const info = liveAgentProgress(live);
+  const pixel = liveAgentPointPixels(info);
+  if (!pixel) return;
+  pointer.style.left = pixel.x.toFixed(1) + 'px';
+  pointer.style.top = pixel.y.toFixed(1) + 'px';
+  const screen = $('liveScreen');
+  if (screen) {
+    screen.style.setProperty('--agent-x', pixel.x.toFixed(1) + 'px');
+    screen.style.setProperty('--agent-y', pixel.y.toFixed(1) + 'px');
+  }
+}
+
+function liveFireAgentPulse(px, py) {
+  const pulse = $('liveClickPulse');
+  if (!pulse) return;
+  pulse.style.left = px.toFixed(1) + 'px';
+  pulse.style.top = py.toFixed(1) + 'px';
+  pulse.classList.remove('is-pulsing');
+  void pulse.offsetWidth;
+  pulse.classList.add('is-pulsing');
+  if (liveAgentPulseTimer) clearTimeout(liveAgentPulseTimer);
+  liveAgentPulseTimer = setTimeout(function () { pulse.classList.remove('is-pulsing'); }, 1050);
+}
+
+function renderLiveAgentOverlay(live) {
+  const screen = $('liveScreen');
+  const pointer = $('liveAgentPointer');
+  const chip = $('liveAgentChip');
+  const chipText = $('liveAgentChipText');
+  const label = $('liveAgentPointerLabel');
+  if (!screen) return;
+  const progress = liveCanManage() ? liveAgentProgress(live) : null;
+  const active = progress && progress.active;
+  const activeNow = !!active && active.status === 'running';
+  const queued = !!active && active.status === 'queued';
+  const paused = !!live && live.state === 'paused';
+  const showAgent = (activeNow || queued) && liveCanManage();
+  screen.classList.toggle('is-agent-active', showAgent);
+  screen.classList.toggle('is-agent-paused', showAgent && paused);
+  if (chip) chip.hidden = !showAgent;
+  if (chipText) {
+    if (queued) chipText.textContent = 'В очереди';
+    else if (paused) chipText.textContent = 'Пауза';
+    else if (activeNow && progress.steps.length) chipText.textContent = 'Агент управляет';
+    else chipText.textContent = 'Смотрит на экран';
+  }
+  const hasPoint = showAgent && progress.point && liveAgentPointPixels(progress);
+  const wasVisible = !!(pointer && pointer.classList.contains('is-visible'));
+  if (pointer) pointer.classList.toggle('is-visible', !!hasPoint);
+  screen.classList.toggle('has-agent-pointer', !!hasPoint);
+  if (!showAgent) {
+    liveAgentPointerSig = '';
+    const pulse = $('liveClickPulse');
+    if (pulse) pulse.classList.remove('is-pulsing');
+    return;
+  }
+  const pixel = liveAgentPointPixels(progress);
+  if (label) label.textContent = paused ? 'Пауза' : (progress.label || 'Агент');
+  if (!hasPoint || !pointer || !pixel) {
+    liveAgentPointerSig = '';
+    return;
+  }
+  if (!wasVisible) pointer.style.transition = 'none';
+  livePositionAgentCursor(live);
+  if (!wasVisible) {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () { pointer.style.transition = ''; });
+    } else {
+      pointer.style.transition = '';
+    }
+  }
+  const sig = active.id + ':' + progress.pointIndex + ':'
+    + (progress.lastAction && progress.lastAction.type || '') + ':'
+    + Math.round(progress.point.x) + ',' + Math.round(progress.point.y);
+  if (sig !== liveAgentPointerSig) {
+    if (!paused && progress.pointIndex >= 0
+        && progress.lastAction && progress.lastAction.type === 'click') {
+      liveFireAgentPulse(pixel.x, pixel.y);
+    }
+    liveAgentPointerSig = sig;
+  }
+}
+
+function renderLive(live) {
+  live = live || {state: 'idle', revision: 0, session: null, review: null, requests: []};
+  const st = live.state || 'idle';
+  const previous = liveSnapshot;
+  const previousState = previous && previous.state;
+  const previousSession = previous && previous.session ? previous.session.id : null;
+  const session = live.session || null;
+  const sessionId = session ? session.id : null;
+
+  if (!previous) {
+    if (st === 'stopped') liveLogAdd('Сеанс уже завершён');
+    else if (st === 'reviewing') liveLogAdd('Ожидает локального подтверждения' + (live.review && live.review.summary ? ': ' + live.review.summary : ''));
+    else if (st !== 'idle') liveLogAdd('Сеанс уже активен');
+  } else if (sessionId && sessionId !== previousSession) {
+    liveLogAdd('Сеанс запущен');
+  } else if (st !== previousState) {
+    if (st === 'paused') liveLogAdd('Пауза');
+    else if (st === 'stopped') liveLogAdd('Сеанс остановлен');
+    else if (st === 'idle') {
+      if (previousSession) liveLogAdd('Сеанс сброшен');
+    } else if (st === 'reviewing') {
+      liveLogAdd('Ожидает локального подтверждения' + (live.review && live.review.summary ? ': ' + live.review.summary : ''));
+    } else if (st === 'live' || st === 'recording' || st === 'running') {
+      liveLogAdd(previousState === 'paused' ? 'Сеанс продолжен' : (LIVE_STATE_LABELS[st] || st));
+    }
+  } else if (st === 'reviewing' && live.review && live.review.id && (!previous.review || previous.review.id !== live.review.id)) {
+    liveLogAdd('Ожидает локального подтверждения: ' + live.review.summary);
+  }
+  liveSnapshot = live;
+
+  if (!session) liveStoppedElapsed = null;
+  else if (st === 'stopped') {
+    if (previous && previousState !== 'stopped') {
+      const started = liveSessionStartMs(session);
+      liveStoppedElapsed = isFinite(started) ? Math.max(0, Date.now() - started) : null;
+    }
+  } else {
+    liveStoppedElapsed = null;
+  }
+
+  const label = LIVE_STATE_LABELS[st] || st;
+  const badgeClass = (st === 'live' || st === 'recording' || st === 'running')
+    ? 'badge ok'
+    : (st === 'reviewing' ? 'badge warn' : 'badge');
+  $('liveBadge').textContent = label;
+  $('liveBadge').className = badgeClass;
+  $('liveBadge').dataset.state = st;
+  $('liveOrb').dataset.state = st;
+  $('liveState').textContent = label;
+  $('liveHint').textContent = (live.review && live.review.summary)
+    ? 'Ожидает подтверждения: ' + live.review.summary
+    : (LIVE_STATE_HINTS[st] || '');
+
+  const reviewBox = $('liveReviewBox');
+  if (reviewBox) {
+    reviewBox.hidden = st !== 'reviewing';
+    if (st === 'reviewing') {
+      const summary = $('liveReviewSummary');
+      if (summary) summary.textContent = (live.review && live.review.summary) || 'Опасное действие';
+    }
+  }
+
+  const metaHtml = session
+    ? `
+      <span><b>Тип</b>${esc(LIVE_KIND_LABELS[session.kind] || session.kind)}</span>
+      <span><b>Начат</b>${esc(liveStartedLabel(session.started_at))}</span>
+      <span><b>ID</b><span class="mono" title="${esc(session.id)}">${esc(session.id)}</span></span>`
+    : '<span>Сеанс ещё не запущен.</span>';
+  if (liveMetaHtml !== metaHtml) {
+    $('liveMeta').innerHTML = metaHtml;
+    liveMetaHtml = metaHtml;
+  }
+
+  let hint;
+  let controls;
+  if (st === 'idle') {
+    controls = liveButton('start', '▶ Запустить Live', 'primary');
+    hint = 'Запуск создаст новый сеанс. Pause и Stop доступны в любой момент.';
+  } else if (st === 'stopped') {
+    controls = liveButton('restart', '▶ Новый сеанс', 'primary') + liveButton('reset', 'Сбросить');
+    hint = 'Сеанс завершён. Новый сеанс начнётся с чистого состояния.';
+  } else if (st === 'paused') {
+    controls = liveButton('resume', '▶ Продолжить', 'primary') + liveButton('stop', '■ Остановить', 'danger');
+    hint = 'Действия приостановлены. Продолжение вернёт сеанс в Live.';
+  } else if (st === 'reviewing') {
+    controls = liveButton('stop', '■ Остановить сеанс', 'danger');
+    hint = 'Подтвердить или отменить запрос можно только в локальном окне агента. Веб-пульт может лишь остановить сеанс.';
+  } else {
+    controls = liveButton('pause', 'Ⅱ Пауза') + liveButton('stop', '■ Остановить', 'danger');
+    hint = 'Пауза не завершает сеанс. Stop завершает его сразу, даже если он на паузе.';
+  }
+  if (liveControlsHtml !== controls) {
+    $('liveControls').innerHTML = controls;
+    liveControlsHtml = controls;
+  }
+  $('liveControls').setAttribute('aria-busy', liveBusy ? 'true' : 'false');
+  $('liveControlHint').textContent = liveCanManage() ? hint : 'Роль «Наблюдатель»: доступен только просмотр.';
+  $('liveRev').textContent = (live.revision !== undefined && live.revision !== null) ? 'rev ' + live.revision : '';
+  const navLive = document.querySelector('.nav-item[data-view="live"]');
+  if (navLive) navLive.classList.toggle('is-live', liveIsActiveState(st));
+  renderLiveLog();
+  renderLiveScreenState(st);
+  renderLiveAgentOverlay(live);
+  const screenRefresh = $('liveScreenRefresh');
+  if (screenRefresh) screenRefresh.disabled = !liveCanManage();
+  renderLiveComposer(live);
+  renderTeachCard(live);
+  renderLiveTranscript(live);
+  renderLiveDock(live);
+  liveSyncHud(live);
+  liveUpdateElapsed();
+}
+
+async function loadLive() {
+  if (liveLoading) return;
+  liveLoading = true;
+  const epoch = liveRequestEpoch;
+  if (liveWorkspaceId !== state.workspaceId) {
+    liveWorkspaceId = state.workspaceId;
+    liveEventLog = [];
+    liveSnapshot = null;
+    liveConnectionLost = false;
+    liveStoppedElapsed = null;
+    liveScreenResetData();
+    const connection = $('liveConnection');
+    if (connection) connection.hidden = true;
+  }
+  try {
+    const data = await api('/api/live');
+    if (epoch !== liveRequestEpoch || liveWorkspaceId !== state.workspaceId) return;
+    const wasOffline = liveConnectionLost;
+    liveConnectionLost = false;
+    const connection = $('liveConnection');
+    if (connection) connection.hidden = true;
+    if (wasOffline) liveLogAdd('Связь восстановлена');
+    renderLive(data.live || {});
+  } catch (e) {
+    if (epoch !== liveRequestEpoch || liveWorkspaceId !== state.workspaceId) return;
+    if (!liveConnectionLost) {
+      liveConnectionLost = true;
+      liveLogAdd('Связь с агентом потеряна');
+    }
+    const connection = $('liveConnection');
+    if (connection) connection.hidden = false;
+    if (!liveSnapshot) renderLive({state: 'idle', revision: 0, session: null, review: null});
+    else renderLive(liveSnapshot);
+    $('liveBadge').textContent = 'Нет связи';
+    $('liveBadge').className = 'badge danger';
+    $('liveBadge').dataset.state = 'offline';
+    $('liveOrb').dataset.state = 'offline';
+    $('liveState').textContent = 'Нет связи';
+    $('liveHint').textContent = 'Не удалось получить состояние агента. Проверяю снова…';
+    $('liveControlHint').textContent = 'Команды недоступны, пока связь не восстановится.';
+    renderLiveScreenState('offline');
+    document.querySelectorAll('#liveControls button').forEach(b => { b.disabled = true; });
+  } finally {
+    liveLoading = false;
+  }
+}
+
+async function liveAction(action) {
+  if (liveBusy || liveConnectionLost) return;
+  if (!liveCanManage()) return;
+  liveBusy = true;
+  liveRequestEpoch += 1;
+  liveControlsHtml = null;
+  document.querySelectorAll('#liveControls button').forEach(b => { b.disabled = true; });
+  $('liveControls').setAttribute('aria-busy', 'true');
+  const call = (name) => api('/api/live', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ action: name }),
+  });
+  try {
+    let result;
+    if (action === 'restart') {
+      await call('reset');
+      result = await call('start');
+    } else {
+      result = await call(action);
+    }
+    liveRequestEpoch += 1;
+    renderLive(result.live || {});
+  } catch (e) {
+    liveRequestEpoch += 1;
+    toast(e.message || 'Не удалось выполнить действие Live', 'err');
+    await loadLive();
+  } finally {
+    liveBusy = false;
+    if (liveSnapshot) renderLive(liveSnapshot);
+  }
+}
+
+(function initLiveComposer() {
+  const prompt = $('livePrompt');
+  if (prompt) {
+    prompt.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        executeLiveRequest();
+      }
+    });
+  }
+  document.querySelectorAll('.live-suggestion').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const field = $('livePrompt');
+      if (!field) return;
+      field.value = button.getAttribute('data-live-suggestion') || '';
+      field.focus();
+    });
+  });
+  const dockPrompt = $('liveDockPrompt');
+  if (dockPrompt) {
+    dockPrompt.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        sendLiveDockRequest();
+      }
+    });
+  }
+  const liveScreenImg = $('liveScreenImg');
+  if (liveScreenImg) liveScreenImg.addEventListener('load', function () {
+    if (liveSnapshot) renderLiveAgentOverlay(liveSnapshot);
+    else livePositionAgentCursor();
+  });
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('resize', function () {
+      if (state.view === 'live') livePositionAgentCursor();
+    });
+  }
+})();
+
+
 // ------------------------------------------------------------- views
 function setView(view) {
   state.view = view;
-  const isSessions = view === 'sessions';
-  $('sessionsView').style.display = isSessions ? '' : 'none';
+  const content = document.querySelector('.content');
+  if (content) content.classList.toggle('is-live-view', view === 'live');
+  const titles = { live: 'Агент', playbooks: 'Регламенты' };
+  $('sessionsView').style.display = 'none';
+  $('passiveView').style.display = 'none';
   $('playbooksView').style.display = view === 'playbooks' ? '' : 'none';
-  $('chips').style.display = isSessions ? '' : 'none';
-  $('searchInput').style.display = isSessions ? '' : 'none';
-  $('recordBtn').style.display = isSessions ? '' : 'none';
-  $('topTitle').textContent = view === 'playbooks' ? 'Регламенты' : 'Сессии';
+  $('liveView').style.display = view === 'live' ? '' : 'none';
+  $('chips').style.display = 'none';
+  $('searchInput').style.display = 'none';
+  $('recordBtn').style.display = 'none';
+  $('topTitle').textContent = titles[view] || 'Агент';
   document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.view === view));
   if (view === 'playbooks') loadPlaybooks().catch(() => {});
+  if (view === 'live') { loadLive().catch(() => {}); liveScreenTick(); }
+  if (liveSnapshot) renderLiveDock(liveSnapshot);
+  else { const dock = $('liveDock'); if (dock) dock.hidden = true; }
 }
 
+let passiveLoadSeq = 0;
+
+function passiveRecordingDate(id) {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(id || ''));
+  if (!m) return '';
+  return `${m[4]}:${m[5]}, ${m[3]}.${m[2]}.${m[1]}`;
+}
+
+async function loadPassiveMode() {
+  const seq = ++passiveLoadSeq;
+  try {
+    const [rrec, rpb, rrun] = await Promise.all([
+      api('/api/recordings'),
+      api('/api/v2/playbooks'),
+      api('/api/v2/runs')
+    ]);
+    if (seq !== passiveLoadSeq) return;
+    state.passiveRecordings = rrec.recordings || [];
+    state.passivePlaybooks = rpb.playbooks || [];
+    state.passiveRuns = rrun.runs || [];
+    renderPassiveMode();
+  } catch (e) {
+    if (seq === passiveLoadSeq && $('passiveRecordings') && !state.passiveRecordings.length) {
+      $('passiveRecordings').innerHTML = `<div class="passive-empty"><b>Не удалось загрузить записи</b>${esc(e.message || '')}</div>`;
+    }
+  }
+}
+
+function renderPassiveMode() {
+  const q = (state.passiveQuery || '').trim().toLowerCase();
+  const recs = state.passiveRecordings || [];
+  const books = state.passivePlaybooks || [];
+  const runs = state.passiveRuns || [];
+  const byRec = {};
+  books.forEach(pb => {
+    if (pb.source_recording_id && !byRec[pb.source_recording_id]) byRec[pb.source_recording_id] = pb;
+  });
+
+  $('passiveSummary').textContent = `${recs.length} записей · ${books.length} регламентов · ${runs.length} прогонов`;
+  const filtered = recs.filter(rec => !q || ((rec.title || '') + ' ' + rec.id).toLowerCase().includes(q));
+  $('passiveRecCount').textContent = filtered.length === recs.length ? `${recs.length} шт.` : `${filtered.length} из ${recs.length}`;
+
+  if (!filtered.length) {
+    $('passiveRecordings').innerHTML = recs.length
+      ? `<div class="passive-empty">Ничего не найдено по запросу «${esc(state.passiveQuery)}».</div>`
+      : `<div class="passive-empty"><b>Записей пока нет</b>Нажмите «Новая запись» и покажите задачу один раз.<div><button class="btn primary" onclick="openRecordModal()">● Новая запись</button></div></div>`;
+  } else {
+    $('passiveRecordings').innerHTML = filtered.map(rec => {
+      const linked = byRec[rec.id];
+      const meta = [
+        passiveRecordingDate(rec.id),
+        rec.duration_ms != null ? fmtDur(rec.duration_ms) : '',
+        `${rec.observations || 0} действий`,
+        `${rec.frames || 0} кадров`
+      ].filter(Boolean).join(' · ');
+      return `
+        <div class="passive-rec" onclick="loadRecordingDetail('${esc(rec.id)}', true)">
+          <div class="passive-rec-top">
+            <div class="passive-rec-title">${esc(rec.title || rec.id)}</div>
+            <span class="badge ${linked ? 'ok' : ''}">${linked ? 'Регламент готов' : 'Нужен регламент'}</span>
+          </div>
+          <div class="passive-rec-meta">${esc(meta)}</div>
+          <div class="passive-rec-actions">
+            ${linked
+              ? `<button class="btn sm primary" onclick="event.stopPropagation();openPlaybookModal('${esc(linked.id)}')">Открыть регламент →</button>`
+              : `<button class="btn sm primary" onclick="event.stopPropagation();openGenerateForRecording('${esc(rec.id)}')">Сгенерировать регламент</button>`}
+            <button class="btn sm ghost" onclick="event.stopPropagation();loadRecordingDetail('${esc(rec.id)}', true)">Открыть запись</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  const recentBooks = books.slice(0, 3);
+  $('passivePlaybooks').innerHTML = recentBooks.length ? recentBooks.map(pb => `
+    <div class="passive-mini-row" onclick="openPlaybookModal('${esc(pb.id)}')">
+      <div style="min-width:0;flex:1">
+        <div class="passive-mini-title">${esc(pb.title || 'Без названия')}</div>
+        <div class="passive-mini-sub">${pb.step_count || 0} шагов · v${pb.latest_version || 0}</div>
+      </div>
+      <span class="badge">${esc(v2PbStatus(pb.status))}</span>
+      <button class="btn sm primary" onclick="event.stopPropagation();openPlaybookModal('${esc(pb.id)}')">Открыть →</button>
+    </div>`).join('')
+    : '<div class="passive-empty">Регламентов пока нет. Сгенерируйте его из записи выше.</div>';
+
+  const recentRuns = runs.slice(0, 3);
+  $('passiveRuns').innerHTML = recentRuns.length ? recentRuns.map(run => `
+    <div class="passive-mini-row" onclick="openV2Run('${esc(run.id)}')">
+      <div style="min-width:0;flex:1">
+        <div class="passive-mini-title">${esc(run.title || 'Прогон')}</div>
+        <div class="passive-mini-sub">${run.steps_count || 0} шагов · ${esc((run.created_at || '').replace('T', ' ').slice(0, 16))}</div>
+      </div>
+      <span class="badge">${esc(v2RunStatus(run.status))}</span>
+      <button class="btn sm ghost" onclick="event.stopPropagation();openV2Run('${esc(run.id)}')">Открыть →</button>
+    </div>`).join('')
+    : '<div class="passive-empty">Прогонов пока нет. Запустите регламент — здесь появится история.</div>';
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pywebviewready', function () {
+    liveHudShown = false;
+    if (liveSnapshot) liveSyncHud(liveSnapshot);
+  });
+}
+
+let v2RunsToken = 0;
+let v2RunToken = 0;
+
 async function loadPlaybooks() {
-  const data = await api('/api/playbooks');
+  const data = await api('/api/v2/playbooks');
   state.playbooks = data.playbooks || [];
   renderPlaybooks();
-  updateQueueBadge();
+}
+
+function v2PbStatus(status) {
+  return status === 'published' ? 'опубликован' : status === 'archived' ? 'архив' : 'черновик';
+}
+
+function v2RunStatus(status) {
+  return ({
+    starting: 'Запускается', running: 'Выполняется', awaiting_confirmation: 'Ожидает',
+    done: 'Готово', failed: 'Ошибка', stopped: 'Остановлен', limit: 'Лимит шагов',
+    timeout: 'Таймаут', denied: 'Отклонён'
+  })[status] || status || '—';
+}
+
+function v2StepStatus(status) {
+  return ({
+    proposed: 'предложен', executing: 'выполняется', executed: 'выполнено',
+    done: 'готово', failed: 'ошибка', stopped: 'остановлен',
+    timeout: 'таймаут', denied: 'отклонён'
+  })[status] || status || '—';
 }
 
 function renderPlaybooks() {
@@ -1351,9 +4008,9 @@ function renderPlaybooks() {
   const all = state.playbooks || [];
   const list = all.filter(pb => {
     if (filter === 'published' && pb.status !== 'published') return false;
-    if (filter === 'draft' && pb.status === 'published') return false;
+    if (filter === 'draft' && pb.status !== 'draft') return false;
     if (!q) return true;
-    return ((pb.name || '') + ' ' + (pb.tags || '') + ' ' + (pb.description || '')).toLowerCase().includes(q);
+    return ((pb.title || '') + ' ' + (pb.description || '') + ' ' + (pb.goal || '')).toLowerCase().includes(q);
   });
 
   $('pbCount').textContent = list.length === all.length ? `${all.length} шт.` : `${list.length} из ${all.length}`;
@@ -1367,31 +4024,50 @@ function renderPlaybooks() {
   rows.innerHTML = list.map(pb => `
     <div class="pb-row" onclick="openPlaybookModal('${esc(pb.id)}')">
       <div style="min-width:0">
-        <div class="nm">${esc(pb.name)}</div>
-        <div class="sub">v${pb.latest_version || 0} · версий: ${pb.versions}${(pb.params_found || []).length ? ' · параметров: ' + pb.params_found.length : ''}${pb.tags ? ' · ' + esc(pb.tags) : ''}</div>
+        <div class="nm">${esc(pb.title || 'Без названия')}</div>
+        <div class="sub">${pb.step_count || 0} шагов · v${pb.latest_version || 0} · версий: ${pb.versions || 0}${(pb.parameters || 0) ? ' · параметров: ' + pb.parameters : ''}${pb.goal ? ' · ' + esc(pb.goal) : ''}</div>
       </div>
       <div class="right">
-        <span class="badge ${pb.status === 'published' ? 'ok' : ''}">${pb.status === 'published' ? 'опубликован' : 'черновик'}</span>
+        <button class="btn sm primary" onclick="event.stopPropagation();openPlaybookModal('${esc(pb.id)}')">Запустить →</button>
+        <span class="badge ${pb.status === 'published' ? 'ok' : ''}">${esc(v2PbStatus(pb.status))}</span>
         <span class="badge">${esc((pb.updated_at || '').replace('T', ' ').slice(0, 16))}</span>
       </div>
     </div>`).join('');
 }
 
-function openAllRuns() {
-  api('/api/runs').then(data => {
-    const list = data.runs || [];
-    const rows = list.map(r => `
-      <div class="run-row" onclick="openRunModal('${esc(r.id)}')">
-        <span class="st ${esc(r.status)}"></span>
-        <span>${esc(r.status_label)}</span>
-        <span style="color:var(--dim);font-size:11.5px">${esc((r.started_at || '').replace('T', ' ').slice(0, 16))}</span>
-        <span style="color:var(--dim);font-size:11.5px">${esc(r.session_id)}</span>
-        <span class="meta">${r.steps} шаг · ${fmtDur(r.duration_ms)}</span>
-      </div>`).join('');
-    modal({ title: 'Все прогоны', wide: true,
-            body: `<div style="max-height:60vh;overflow:auto">${rows || '<div class="hint">прогонов пока нет</div>'}</div>`,
-            okText: 'Закрыть', onOk: () => {} });
-  }).catch(e => toast(e.message, 'err'));
+async function openAllRuns() {
+  const token = ++v2RunsToken;
+  modal({
+    title: 'Прогоны',
+    body: '<div id="v2RunsList" class="hint">Загрузка…</div>',
+    okText: 'Закрыть', onOk: () => {}, wide: true, focusFirst: false
+  });
+  if ($('mCancel')) $('mCancel').style.display = 'none';
+  await loadV2Runs(token);
+}
+
+async function loadV2Runs(token) {
+  if (token !== v2RunsToken) return;
+  const host = $('v2RunsList');
+  if (!host || !$('overlay').classList.contains('show')) return;
+  try {
+    const data = await api('/api/v2/runs');
+    if (token !== v2RunsToken || !$('v2RunsList')) return;
+    const runs = data.runs || [];
+    const hasActive = runs.some(r => ['starting', 'running', 'awaiting_confirmation'].includes(r.status));
+    $('v2RunsList').innerHTML = runs.length ? runs.map(r => `
+      <div class="pb-row" onclick="openV2Run('${esc(r.id)}')">
+        <div style="min-width:0">
+          <div class="nm">${esc(r.title || 'Прогон')}</div>
+          <div class="sub">${esc(v2RunStatus(r.status))}${r.steps_count ? ' · ' + r.steps_count + ' шаг.' : ''} · ${esc((r.created_at || '').replace('T', ' ').slice(0, 19))}${r.error ? ' · ' + esc(r.error) : ''}</div>
+        </div>
+        <div class="right"><span class="badge">${esc(v2RunStatus(r.status))}</span></div>
+      </div>`).join('') : '<div class="empty"><h3>Прогонов пока нет</h3><p>Сгенерируйте регламент из точной записи и запустите его.</p></div>';
+    if (hasActive) setTimeout(() => loadV2Runs(token), 1500);
+  } catch (e) {
+    if (token === v2RunsToken && $('v2RunsList')) $('v2RunsList').innerHTML = `<div class="hint">Ошибка: ${esc(e.message)}</div>`;
+    setTimeout(() => loadV2Runs(token), 2000);
+  }
 }
 
 async function updateQueueBadge() {
@@ -1412,15 +4088,147 @@ async function updateQueueBadge() {
 
 async function openPlaybookModal(id) {
   let pb;
-  try { pb = await api('/api/playbooks/' + encodeURIComponent(id)); }
+  try { pb = await api('/api/v2/playbooks/' + encodeURIComponent(id)); }
   catch (e) { toast(e.message, 'err'); return; }
 
-  state.pb = pb;
-  state.pbTab = 'run';
-  state.pbPick = [];
-  state.pbShowAllParams = false;
-  state.pbSource = false;
-  renderPbModal();
+  state.v2Pb = pb;
+  const latest = pb.latest || {};
+  const reviewIssues = latest.review && Array.isArray(latest.review.issues) ? latest.review.issues : [];
+  const reviewHtml = reviewIssues.length ? `
+    <details style="margin-bottom:12px;border:1px solid #4a3030;border-radius:8px;padding:8px 10px;background:#160e0e">
+      <summary style="cursor:pointer;color:#ffb4b4;font-size:12px">Автопроверка: замечаний ${reviewIssues.length} — проверьте перед запуском</summary>
+      <ul style="margin:8px 0 0 18px;padding:0;color:var(--muted);font-size:11.5px">
+        ${reviewIssues.map(item => `<li>${esc(String(item || ''))}</li>`).join('')}
+      </ul>
+    </details>` : '';
+  const params = latest.parameters || [];
+  const paramHtml = params.map(p => `
+    <div class="pb-param">
+      <div class="nm">${esc(p.name || '')}${p.description ? '<br><span class="hint">' + esc(p.description) + '</span>' : ''}</div>
+      <input class="input" data-v2-param="${esc(p.name || '')}" value="${esc(p.default || '')}" placeholder="значение">
+    </div>`).join('');
+  const stepHtml = (latest.steps || []).map((s, i) => `
+    <div class="ev" style="margin:0 0 8px">
+      <div class="t">${i + 1}. ${esc(s.title || '')}</div>
+      <div>${esc(s.instruction || '')}</div>
+      ${s.expected ? `<div class="hint">Проверка: ${esc(s.expected)}</div>` : ''}
+    </div>`).join('');
+  const body = `
+    <div style="margin-bottom:12px">
+      <div class="hint">${esc(pb.description || '')}</div>
+      ${latest.goal ? `<div style="margin-top:8px"><b>Цель:</b> ${esc(latest.goal)}</div>` : ''}
+    </div>
+    ${reviewHtml}
+    <div class="g-row" style="margin-bottom:10px">
+      <button class="btn primary" data-v2-run onclick="runV2Playbook('${esc(pb.id)}')">Запустить</button>
+      <span class="hint">Действия выполняются сразу. Stop — в окне прогона.</span>
+    </div>
+    <div class="pb-label">Параметры</div>
+    ${paramHtml || '<div class="hint" style="margin-bottom:10px">Параметров нет.</div>'}
+    <div class="pb-label" style="margin-top:12px">Шаги</div>
+    ${stepHtml || '<div class="hint">Шагов нет.</div>'}`;
+  modal({
+    title: pb.title || 'Регламент', body, okText: 'Закрыть',
+    onOk: () => {}, wide: true, focusFirst: false
+  });
+  if ($('mCancel')) $('mCancel').style.display = 'none';
+}
+
+async function runV2Playbook(id) {
+  const btn = document.querySelector('#mBody [data-v2-run]');
+  const params = {};
+  document.querySelectorAll('#mBody [data-v2-param]').forEach(inp => {
+    params[inp.dataset.v2Param] = inp.value;
+  });
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('/api/v2/playbooks/' + encodeURIComponent(id) + '/run', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({params})
+    });
+    toast('Прогон запущен', 'ok');
+    await openV2Run(r.run.id);
+  } catch (e) {
+    toast(e.message, 'err');
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function openV2Run(runId) {
+  const token = ++v2RunToken;
+  modal({
+    title: 'Прогон',
+    body: '<div id="v2RunBody"><div class="hint">Загрузка…</div></div>',
+    okText: 'Закрыть', onOk: () => {}, wide: true, focusFirst: false
+  });
+  if ($('mCancel')) $('mCancel').style.display = 'none';
+  await loadV2Run(runId, token);
+}
+
+async function loadV2Run(runId, token) {
+  if (token !== v2RunToken) return;
+  const host = $('v2RunBody');
+  if (!host || !$('overlay').classList.contains('show')) return;
+  try {
+    const r = await api('/api/v2/runs/' + encodeURIComponent(runId));
+    if (token !== v2RunToken || !$('v2RunBody')) return;
+    $('v2RunBody').innerHTML = v2RunHtml(r);
+    if (['starting', 'running', 'awaiting_confirmation'].includes(r.status)) {
+      setTimeout(() => loadV2Run(runId, token), 1000);
+    }
+  } catch (e) {
+    if (token === v2RunToken && $('v2RunBody')) {
+      $('v2RunBody').innerHTML = `<div class="hint">${esc(e.message)}</div>`;
+    }
+    setTimeout(() => loadV2Run(runId, token), 2000);
+  }
+}
+
+function v2EvidenceHtml(run, step, which) {
+  const rel = step[which] || '';
+  const name = rel.split('/').pop();
+  if (!name) return '';
+  const url = '/api/v2/runs/' + encodeURIComponent(run.id) + '/evidence/' + encodeURIComponent(name);
+  return `<figure style="margin:0"><figcaption class="hint">${which === 'before' ? 'до' : 'после'}</figcaption><img loading="lazy" src="${esc(url)}" alt="Кадр шага" style="max-width:180px;border:1px solid var(--line);border-radius:6px"></figure>`;
+}
+
+function v2RunHtml(r) {
+  const active = ['starting', 'running', 'awaiting_confirmation'].includes(r.status);
+  const elapsed = r.duration_ms != null ? fmtDur(r.duration_ms) : '';
+  const steps = (r.steps || []).map((s, i) => {
+    const before = v2EvidenceHtml(r, s, 'before');
+    const after = v2EvidenceHtml(r, s, 'after');
+    const frames = before || after
+      ? `<details style="margin-top:4px"><summary class="hint">Кадры</summary><div style="display:flex;gap:8px;flex-wrap:wrap">${before}${after}</div></details>`
+      : '';
+    return `<div class="ev" style="margin:0 0 8px">
+      <div class="t">${s.index || i + 1}. ${esc(s.summary || s.action_type || 'Действие')} <span class="badge">${esc(v2StepStatus(s.status))}</span></div>
+      ${s.outcome ? `<div class="hint">${esc(s.outcome)}</div>` : ''}
+      ${s.error ? `<div class="hint" style="color:#ffb4b4">${esc(s.error)}</div>` : ''}
+      ${frames}
+    </div>`;
+  }).join('');
+  return `
+    <div class="g-row" style="gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <span class="badge">${esc(v2RunStatus(r.status))}</span>
+      <span class="hint">${esc(r.title || '')}${elapsed ? ' · ' + esc(elapsed) : ''}${(r.tokens_in || r.tokens_out) ? ' · токенов ' + (r.tokens_in || 0) + '/' + (r.tokens_out || 0) : ''}</span>
+      ${active ? `<button class="btn sm danger" onclick="stopV2Run('${esc(r.id)}')">Stop</button>` : ''}
+      <button class="btn sm ghost" onclick="openAllRuns()">← Все прогоны</button>
+    </div>
+    ${r.error ? `<div class="hint" style="color:#ffb4b4;margin-bottom:8px">${esc(r.error)}</div>` : ''}
+    ${r.goal ? `<div class="hint" style="margin-bottom:8px">Цель: ${esc(r.goal)}</div>` : ''}
+    <div class="hint" style="margin-bottom:4px">Шагов: ${(r.steps || []).length}</div>
+    ${steps || '<div class="hint">Шагов пока нет — агент готовится.</div>'}`;
+}
+
+async function stopV2Run(runId) {
+  try {
+    await api('/api/v2/runs/' + encodeURIComponent(runId) + '/stop', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+    });
+    toast('Stop запрошен', 'ok');
+    await loadV2Run(runId, v2RunToken);
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 const humanize = (s) => String(s || '')
@@ -1903,12 +4711,16 @@ document.addEventListener('keydown', (e) => {
   }
   if (typing) return;
   if (e.key === '/') { e.preventDefault(); $('searchInput').focus(); return; }
-  if (e.key.toLowerCase() === 'r') { e.preventDefault(); openRecordModal(); }
+  if (e.key.toLowerCase() === 'r') { e.preventDefault(); if (state.view === 'live' && $('livePrompt')) $('livePrompt').focus(); }
 });
 
 // ------------------------------------------------------------------ wiring
 $('recordBtn').onclick = () => openRecordModal();
-$('refreshBtn').onclick = () => loadSessions(true);
+  $('refreshBtn').onclick = () => {
+    if (state.view === 'live') loadLive();
+    else if (state.view === 'playbooks') loadPlaybooks().catch(() => {});
+    else loadSessions(true);
+  };
 $('searchInput').addEventListener('input', (e) => { state.q = e.target.value; renderRows(); });
 $('pbSearch').addEventListener('input', (e) => { state.pbQuery = e.target.value; renderPlaybooks(); });
 document.querySelectorAll('#pbFilter button').forEach(b => b.onclick = () => {
@@ -1930,7 +4742,7 @@ document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   const view = b.dataset.view;
   if (view === 'settings') { openSettings(); return; }
   if (view === 'audit') { openAudit(); return; }
-  if (view === 'sessions' || view === 'playbooks') { setView(view); return; }
+  if (view === 'passive' || view === 'playbooks' || view === 'live') { setView(view); return; }
   if (view === 'runs') { openAllRuns(); return; }
 });
 
@@ -2080,7 +4892,7 @@ function renderWorkspaces() {
     if (row) row.style.display = solo ? 'none' : 'flex';
     document.querySelectorAll('#modeSwitch button').forEach(b =>
       b.classList.toggle('active', b.dataset.mode === (solo ? 'solo' : 'team')));
-    if (solo && state.view === 'audit') setView('sessions');
+    if (solo && state.view === 'audit') setView('live');
   };
   document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
     state.mode = b.dataset.mode;
@@ -2103,10 +4915,12 @@ function renderWorkspaces() {
 
 $('wsSelect').onchange = (e) => {
   state.workspaceId = e.target.value;
+  liveRequestEpoch += 1;
+  liveWorkspaceId = '';
   localStorage.setItem('shadow_ws', state.workspaceId);
   state.selected = null;
   $('drawer').classList.remove('open');
-  loadSessions().catch(() => {});
+  loadLive().catch(() => {});
 };
 
 $('wsNew').onclick = () => {
@@ -2121,10 +4935,12 @@ $('wsNew').onclick = () => {
       const r = await api('/api/workspaces', { method: 'POST', headers: {'Content-Type':'application/json'},
         body: JSON.stringify({ name }) });
       state.workspaceId = r.workspace.id;
+      liveRequestEpoch += 1;
+      liveWorkspaceId = '';
       localStorage.setItem('shadow_ws', state.workspaceId);
       $('overlay').classList.remove('show');
       await checkAuth();
-      await loadSessions();
+      await loadLive();
       toast('Пространство создано', 'ok');
     }
   });
@@ -2134,6 +4950,30 @@ $('wsNew').onclick = () => {
 async function openSettings() {
   const wsId = state.workspaceId;
   if (!wsId) { toast('Нет пространства', 'err'); return; }
+
+  const captureBlock = `
+    <div class="thin"></div>
+    <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Диагностика экрана</div>
+    <div class="hint" style="margin-bottom:8px">Снимок запрашивается только по кнопке и не сохраняется.</div>
+    <button class="btn sm" onclick="captureCheck()">Проверить захват</button>
+    <div id="captureDiag" class="capture-diag"></div>`;
+
+  const inputBlock = `
+    <div class="thin"></div>
+    <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Диагностика ввода</div>
+    <div class="hint" style="margin-bottom:8px">Короткая проверка на 20 секунд: события не сохраняются. Не вводите пароли.</div>
+    <div class="g-row" style="margin-top:0;align-items:center">
+      <input class="input diag-input" id="inputTestField" placeholder="Кликните и напечатайте для проверки"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn sm" id="inputCheckBtn" onclick="inputCheckToggle()">Проверить ввод</button>
+    </div>
+    <div id="inputCheck" class="capture-diag"></div>`;
+
+  const providerBlock = `
+    <div class="thin"></div>
+    <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Модели и провайдеры</div>
+    <div class="hint" style="margin-bottom:8px">Профили API, модельные роли и ключи. Ключи хранятся зашифрованными через Windows DPAPI.</div>
+    <button class="btn sm" onclick="openProviders()">Настроить модели</button>`;
 
   // личный режим: только про себя — почта, модель, 2FA, выход
   if (state.mode !== 'team') {
@@ -2159,16 +4999,20 @@ async function openSettings() {
           <div class="k">Режим</div>
           <div>личный</div>
           <div class="k">Модель</div>
-          <div>${esc(health.provider || '—')} · ${esc(health.model || '—')}</div>
+          <div>${esc(health.provider || '—')} · ${esc(health.model || '—')} <button class="link" onclick="openProviders()">настроить</button></div>
         </div>
         <div class="thin"></div>
         <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Безопасность</div>
         ${twofaSolo}
+        ${captureBlock}
+        ${inputBlock}
+        ${providerBlock}
         <div class="g-row" style="margin-top:12px">
           <button class="btn sm ghost" onclick="logoutAll()">Выйти со всех устройств</button>
         </div>`,
       okText: 'Закрыть',
-      onOk: () => {}
+      onOk: () => {},
+      focusFirst: false
     });
     return;
   }
@@ -2239,12 +5083,442 @@ async function openSettings() {
       <div class="thin"></div>
       <div style="font-size:12.5px;color:var(--muted);margin:10px 0 8px">Безопасность</div>
       ${twofa}
+      ${captureBlock}
+      ${canAdmin ? inputBlock : ''}
+      ${canAdmin ? providerBlock : ''}
       <div class="g-row" style="margin-top:12px">
         <button class="btn sm ghost" onclick="logoutAll()">Выйти со всех устройств</button>
       </div>`,
     okText: 'Закрыть',
-    onOk: () => {}
+    onOk: () => {},
+    focusFirst: false
   });
+}
+
+// ------------------------------------------------------- provider settings
+let providerData = null;
+let providerKnownModels = new Set();
+
+function addProviderModelOptions(models) {
+  if (!Array.isArray(models)) return;
+  models.forEach(m => { if (m) providerKnownModels.add(String(m)); });
+  const list = $('provModelsList');
+  if (!list) return;
+  const existing = new Set([...list.children].map(o => o.value));
+  [...providerKnownModels].sort().forEach(m => {
+    if (existing.has(m)) return;
+    const option = document.createElement('option');
+    option.value = m;
+    list.appendChild(option);
+  });
+}
+
+function providerBody(data) {
+  providerKnownModels = new Set();
+  const hints = new Set();
+  data.profiles.forEach(p => {
+    if (p.default_model) hints.add(p.default_model);
+    (p.suggested_models || []).forEach(m => hints.add(m));
+  });
+  hints.forEach(m => providerKnownModels.add(m));
+  const kindOptions = data.kinds.map((k, index) =>
+    `<option value="${esc(k.id)}" ${index === 0 ? 'selected' : ''}>${esc(k.label)}</option>`
+  ).join('');
+  const defaultKind = data.kinds[0] || {base_url: ''};
+  const roleRows = data.role_definitions.map(role => {
+    const assignment = data.roles[role.id] || null;
+    const selected = assignment ? assignment.provider_id : '';
+    const profileOptions = ['<option value="">— не назначено —</option>'].concat(
+      data.profiles.map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.label)}</option>`)
+    ).join('');
+    const model = assignment ? assignment.model : '';
+    const note = role.id === 'vision'
+      ? 'Сейчас используется для генерации playbook.'
+      : 'Будет использоваться на следующих этапах.';
+    return `<div class="provider-role">
+      <div class="provider-role-title">${esc(role.label)}</div>
+      <div class="provider-role-row">
+        <select class="input" id="provRoleProvider-${role.id}" onchange="providerRoleChanged('${role.id}')">${profileOptions}</select>
+        <input class="input" id="provRoleModel-${role.id}" list="provModelsList" value="${esc(model)}" placeholder="модель">
+      </div>
+      <div class="hint">${note} Пока роль не назначена, генерация использует старый DeepSeek из конфига.</div>
+    </div>`;
+  }).join('');
+  const profileRows = data.profiles.map(p => {
+    const keyLabel = p.has_key
+      ? (p.key_source === 'stored' ? 'ключ сохранён' : 'ключ из окружения')
+      : (p.requires_key ? 'нет ключа' : 'без ключа — допустимо');
+    const badgeClass = p.has_key ? 'badge ok' : 'badge';
+    return `<div class="provider-profile">
+      <div class="provider-head">
+        <b>${esc(p.label)}</b>
+        <span class="badge">${esc(p.kind_label)}</span>
+        <span class="${badgeClass}">${esc(keyLabel)}</span>
+      </div>
+      <div class="hint">${esc(p.base_url)} · ${esc(p.default_model || 'модель не задана')}</div>
+      <div class="g-row" style="margin-top:6px">
+        <button class="btn sm" type="button" onclick="providerTest('${esc(p.id)}')">Проверить</button>
+        <button class="btn sm ghost" type="button" onclick="providerEdit('${esc(p.id)}')">Изменить</button>
+        ${p.can_delete ? `<button class="btn sm ghost" type="button" onclick="providerDelete('${esc(p.id)}')">Удалить</button>` : ''}
+      </div>
+      <div class="hint provider-test" id="provTest-${esc(p.id)}"></div>
+    </div>`;
+  }).join('');
+  const datalist = [...providerKnownModels].sort().map(m => `<option value="${esc(m)}"></option>`).join('');
+  return `
+    <div class="hint" style="margin-bottom:8px">Провайдеры и назначение моделей ролям. Ключи не показываются в интерфейсе.</div>
+    <div class="provider-section-title">Роли моделей</div>
+    ${roleRows}
+    <div class="g-row" style="margin-top:8px"><button class="btn sm" type="button" onclick="saveProviderRoles()">Сохранить роли</button></div>
+    <div class="thin"></div>
+    <div class="provider-section-title">Профили провайдеров</div>
+    ${profileRows || '<div class="hint">Профилей нет — добавьте первый.</div>'}
+    <div class="thin"></div>
+    <div class="provider-section-title">Профиль провайдера</div>
+    <input type="hidden" id="provProfileId">
+    <div class="field"><label>Название</label><input class="input" id="provLabel" maxlength="80" placeholder="например, OpenAI рабочий"></div>
+    <div class="field"><label>Тип API</label><select class="input" id="provKind" onchange="providerKindChanged()">${kindOptions}</select></div>
+    <div class="field"><label>Базовый URL</label><input class="input" id="provBase" value="${esc(defaultKind.base_url || '')}" placeholder="https://..."></div>
+    <div class="field"><label>Модель по умолчанию</label><input class="input" id="provDefaultModel" list="provModelsList" placeholder="модель"></div>
+    <div class="field"><label>API-ключ</label><input class="input" type="password" id="provKey" autocomplete="new-password" placeholder="новый ключ (не показывается)"></div>
+    <div class="hint">При редактировании оставьте ключ пустым, чтобы сохранить текущий. Ключ сохраняется только после нажатия «Сохранить профиль».</div>
+    <div class="g-row">
+      <button class="btn sm" type="button" onclick="providerSave()">Сохранить профиль</button>
+      <button class="btn sm ghost" type="button" onclick="providerNew()">Новый профиль</button>
+    </div>
+    <datalist id="provModelsList">${datalist}</datalist>`;
+}
+
+async function openProviders() {
+  try {
+    const data = await api('/api/providers');
+    providerData = data;
+    modal({
+      title: 'Модели и провайдеры',
+      body: providerBody(data),
+      okText: 'Закрыть',
+      onOk: () => {},
+      wide: true,
+      focusFirst: false,
+    });
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+function providerKindChanged() {
+  if (!providerData) return;
+  const kind = providerData.kinds.find(k => k.id === $('provKind').value);
+  if (!kind) return;
+  $('provBase').value = kind.base_url || '';
+  $('provDefaultModel').placeholder = (kind.suggested_models || [])[0] || 'модель';
+}
+
+function providerNew() {
+  $('provProfileId').value = '';
+  $('provLabel').value = '';
+  if (providerData && providerData.kinds.length) {
+    $('provKind').value = providerData.kinds[0].id;
+    providerKindChanged();
+  }
+  $('provDefaultModel').value = '';
+  $('provKey').value = '';
+  $('provKey').placeholder = 'новый ключ (не показывается)';
+}
+
+function providerEdit(id) {
+  if (!providerData) return;
+  const profile = providerData.profiles.find(p => p.id === id);
+  if (!profile) return;
+  $('provProfileId').value = profile.id;
+  $('provLabel').value = profile.label;
+  $('provKind').value = profile.kind;
+  $('provBase').value = profile.base_url;
+  $('provDefaultModel').value = profile.default_model || '';
+  $('provKey').value = '';
+  $('provKey').placeholder = profile.has_key ? 'новый ключ (текущий не показывается)' : 'API-ключ';
+  const kind = providerData.kinds.find(k => k.id === profile.kind);
+  if (kind) $('provDefaultModel').placeholder = (kind.suggested_models || [])[0] || 'модель';
+  toast('Профиль выбран для редактирования');
+}
+
+async function providerSave() {
+  const profileId = ($('provProfileId').value || '').trim();
+  const payload = {
+    id: profileId || null,
+    label: ($('provLabel').value || '').trim(),
+    kind: $('provKind').value,
+    base_url: ($('provBase').value || '').trim(),
+    default_model: ($('provDefaultModel').value || '').trim(),
+    api_key: ($('provKey').value || '').trim() || null,
+  };
+  try {
+    await api('/api/providers/save-profile', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload),
+    });
+    toast('Профиль сохранён', 'ok');
+    await openProviders();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function providerDelete(id) {
+  if (!providerData) return;
+  const profile = providerData.profiles.find(p => p.id === id);
+  if (!profile || !confirm('Удалить профиль «' + profile.label + '»?')) return;
+  try {
+    await api('/api/providers/delete-profile', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id }),
+    });
+    toast('Профиль удалён', 'ok');
+    await openProviders();
+    loadHealth();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function providerTest(id) {
+  const out = $('provTest-' + id);
+  if (!out) return;
+  out.textContent = 'Проверяю соединение…';
+  try {
+    const r = await api('/api/providers/test', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ profile_id: id }),
+    });
+    if (!$('provTest-' + id)) return;
+    const models = r.models || [];
+    addProviderModelOptions(models);
+    const shown = models.slice(0, 40).map(m => esc(m)).join(' · ');
+    out.innerHTML = `<span style="color:#b7f5cd">Соединение есть. Моделей: ${models.length}.</span>${shown ? `<div class="provider-models">${shown}${models.length > 40 ? ' …' : ''}</div>` : ''}`;
+  } catch (e) {
+    if ($('provTest-' + id)) out.innerHTML = `<span style="color:#ffb4b4">${esc(e.message)}</span>`;
+  }
+}
+
+function providerRoleChanged(roleId) {
+  if (!providerData) return;
+  const providerId = $('provRoleProvider-' + roleId).value;
+  const profile = providerData.profiles.find(p => p.id === providerId);
+  const input = $('provRoleModel-' + roleId);
+  if (!input) return;
+  input.placeholder = (profile && profile.default_model) || 'модель';
+  if (profile && !input.value) input.value = profile.default_model || '';
+}
+
+async function saveProviderRoles() {
+  if (!providerData) return;
+  for (const role of providerData.role_definitions) {
+    const providerId = $('provRoleProvider-' + role.id).value;
+    const model = ($('provRoleModel-' + role.id).value || '').trim();
+    try {
+      await api('/api/providers/role', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({role: role.id, provider_id: providerId, model: providerId ? model : ''}),
+      });
+    } catch (e) {
+      toast(e.message, 'err');
+      return;
+    }
+  }
+  toast('Роли сохранены', 'ok');
+  loadHealth();
+  await openProviders();
+}
+
+async function captureCheck() {
+  const out = $('captureDiag');
+  if (!out) return;
+  out.innerHTML = '<div class="hint">Проверяю захват…</div>';
+  try {
+    const r = await api('/api/capture/check', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}',
+    });
+    const monitors = (r.monitors || []).map(m => `
+      <div class="cap-mon">
+        <div class="cap-name"><b>${esc(m.id)}</b>${m.primary ? ' <span class="badge">основной</span>' : ''}</div>
+        <div class="cap-meta">${m.width}×${m.height} @ ${m.x},${m.y} · DPI ${m.dpi} (${Math.round((m.scale_factor || 1) * 100)}%)</div>
+        <div class="hint">${esc(m.name || '')}</div>
+      </div>`).join('');
+    const c = r.capture || {};
+    const cursor = c.cursor ? `Курсор: ${c.cursor.x}, ${c.cursor.y}. ` : '';
+    out.innerHTML = `
+      <div class="cap-mons">${monitors || '<div class="hint">Мониторы не найдены</div>'}</div>
+      <div class="hint" style="margin-top:10px">${esc(c.monitor_id || '')} · ${c.width}×${c.height} · ${cursor}Физические пиксели.</div>
+      ${c.png_base64 ? `<img class="capture-shot" alt="Тестовый кадр экрана" src="data:image/png;base64,${c.png_base64}">` : ''}`;
+  } catch (e) {
+    out.innerHTML = `<div class="hint" style="color:#ffb4b4">${esc(e.message)}</div>`;
+  }
+}
+
+// ------------------------------------------------------- input diagnostics
+let inputCheckData = { active: false, events: [] };
+let inputPollTimer = null;
+let inputPollBusy = false;
+
+const INPUT_KIND_LABELS = {
+  key_down: 'клавиша ↓', key_up: 'клавиша ↑', mouse_move: 'мышь',
+  button_down: 'кнопка ↓', button_up: 'кнопка ↑', wheel: 'колесо',
+};
+const INPUT_BUTTON_LABELS = {
+  left: 'левая', right: 'правая', middle: 'средняя', x1: 'боковая 1', x2: 'боковая 2',
+};
+const INPUT_MOD_LABELS = { shift: 'Shift', ctrl: 'Ctrl', alt: 'Alt', win: 'Win' };
+
+function formatInputTime(ns) {
+  const d = new Date(Math.floor(Number(ns) / 1000000));
+  return d.toLocaleTimeString('ru-RU', {hour12: false}) + '.' +
+    String(d.getMilliseconds()).padStart(3, '0');
+}
+
+function inputEventText(e) {
+  if (e.kind === 'key_down' || e.kind === 'key_up') {
+    const key = e.unicode
+      ? JSON.stringify(e.unicode)
+      : `VK 0x${Number(e.vk || 0).toString(16).toUpperCase().padStart(2, '0')}`;
+    const scan = e.scan_code != null
+      ? `scan 0x${Number(e.scan_code).toString(16).toUpperCase().padStart(2, '0')}`
+      : '';
+    const mods = (e.modifiers || []).map(m => INPUT_MOD_LABELS[m] || m).join('+');
+    return [key, e.dead_key ? 'dead' : '', scan, mods].filter(Boolean).join(' · ');
+  }
+  if (e.kind === 'mouse_move') return `x=${e.x}, y=${e.y}`;
+  if (e.kind === 'button_down' || e.kind === 'button_up') {
+    return `${INPUT_BUTTON_LABELS[e.button] || e.button || '?'} · x=${e.x}, y=${e.y}`;
+  }
+  if (e.kind === 'wheel') {
+    return `${e.axis === 'horizontal' ? 'горизонтально' : 'вертикально'} ${e.wheel_delta} · x=${e.x}, y=${e.y}`;
+  }
+  return '';
+}
+
+function renderInputCheck(data) {
+  inputCheckData = data || { active: false, events: [] };
+  const active = !!inputCheckData.active;
+  const btn = $('inputCheckBtn');
+  if (btn) btn.textContent = active ? 'Остановить проверку' : 'Проверить ввод';
+  const out = $('inputCheck');
+  if (!out) return;
+  const events = (inputCheckData.events || []).slice().reverse();
+  const rows = events.slice(0, 80).map(e => `
+    <div class="input-ev${e.injected ? ' injected' : ''}">
+      <span class="ie-time">${esc(formatInputTime(e.wall_time_ns))}</span>
+      <span class="ie-kind">${esc(INPUT_KIND_LABELS[e.kind] || e.kind)}${e.injected ? ' <span class="inev-inj">синт.</span>' : ''}</span>
+      <span class="ie-detail">${esc(inputEventText(e))}</span>
+    </div>`).join('');
+  const status = active
+    ? `● идёт проверка · осталось ${Math.ceil(inputCheckData.remaining_seconds || 0)} с`
+    : (inputCheckData.error ? `ошибка: ${inputCheckData.error}` : '○ проверка остановлена');
+  out.innerHTML = `
+    <div class="input-status">${esc(status)} · событий: ${events.length}</div>
+    <div class="input-events">${rows || '<div class="input-empty">Пока нет событий. Нажмите «Проверить ввод» и напечатайте текст или кликните в поле выше.</div>'}</div>`;
+}
+
+function stopInputPoll() {
+  if (inputPollTimer) {
+    clearInterval(inputPollTimer);
+    inputPollTimer = null;
+  }
+}
+
+function startInputPoll() {
+  if (inputPollTimer) return;
+  inputPollTimer = setInterval(async () => {
+    if (inputPollBusy) return;
+    inputPollBusy = true;
+    try {
+      if (!$('inputCheck')) {
+        stopInputPoll();
+        if (inputCheckData.active) {
+          inputCheckData = { active: false, events: [] };
+          try {
+            await api('/api/input/check', {
+              method: 'POST', headers: {'Content-Type':'application/json'},
+              body: JSON.stringify({ action: 'stop' }),
+            });
+          } catch (e) { /* окно уже закрыто */ }
+        }
+        return;
+      }
+      const data = await api('/api/input/check');
+      renderInputCheck(data);
+      if (!data.active) stopInputPoll();
+    } catch (e) {
+      stopInputPoll();
+    } finally {
+      inputPollBusy = false;
+    }
+  }, 400);
+}
+
+async function inputCheckToggle() {
+  const btn = $('inputCheckBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const action = inputCheckData.active ? 'stop' : 'start';
+    const data = await api('/api/input/check', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ action }),
+    });
+    renderInputCheck(data);
+    if (data.active) {
+      const field = $('inputTestField');
+      if (field) { field.value = ''; field.focus(); }
+      startInputPoll();
+    } else {
+      stopInputPoll();
+    }
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ------------------------------------------------------- recording result
+function recordingResultHtml(r) {
+  const rec = r.recording || {};
+  const preview = r.preview || [];
+  const remember = `${esc(rec.title || rec.id || '')} · ${rec.duration_ms || 0} мс · событий ${rec.events || 0} · кадров ${rec.frames || 0} · наблюдений ${rec.observations || 0}`;
+  const timeline = preview.map(p => {
+    const ev = p.event || {};
+    return `<div class="rec-obs">
+      <div class="rec-obs-head">
+        <span>+${(p.offset_ms / 1000).toFixed(2)} с</span>
+        <span>${esc(INPUT_KIND_LABELS[p.kind] || p.kind)}</span>
+        <span>${esc(inputEventText(ev))}</span>
+      </div>
+      <div class="rec-frames">
+        ${p.before ? `<figure><figcaption>до</figcaption><img class="rec-shot" alt="Кадр до действия" src="${p.before}"></figure>` : ''}
+        ${p.after ? `<figure><figcaption>после</figcaption><img class="rec-shot" alt="Кадр после действия" src="${p.after}"></figure>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  return `
+    <div class="rec-summary">
+      <div class="hint">${esc(String(rec.format || 'shadow.recording'))} v${esc(String(rec.version || 1))} · ${remember}</div>
+      <div class="hint">Интервал кадров: ${rec.frame_interval_ms || 0} мс, задержка «после»: ${rec.after_delay_ms || 0} мс.</div>
+      <div class="rec-path">${esc(rec.path || '')}</div>
+    </div>
+    <div class="rec-timeline">${timeline || '<div class="hint">Действий для предпросмотра нет — запись всё равно содержит кадры и события.</div>'}</div>
+    <div class="rec-note">Показаны последние действия. Полная лента — в observations.jsonl; кадры — в frames/.</div>`;
+}
+
+function showRecordingResult(r) {
+  const rec = r.recording || {};
+  modal({
+    title: 'Запись сохранена',
+    body: recordingResultHtml(r),
+    okText: 'Сгенерировать регламент',
+    onOk: () => {
+      openGenerateForRecording(rec.id, rec.title || '');
+      return true;
+    },
+    focusFirst: false
+  });
+  const cancel = $('mCancel');
+  if (cancel) { cancel.textContent = 'Позже'; cancel.onclick = closeModal; }
 }
 
 async function wsAct(kind, uid, value) {
@@ -2330,7 +5604,7 @@ async function importLegacy() {
   try {
     const r = await api('/api/recordings/import', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
     toast(`Импортировано: ${r.imported.length}`, 'ok');
-    await loadSessions();
+    await loadPassiveMode();
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -2388,16 +5662,27 @@ async function boot() {
   }
 
   await loadHealth().catch(() => {});
-  await loadSessions().catch(() => {});
-
-  const m = location.hash.match(/^#session=(.+)$/);
-  if (m) loadDetail(decodeURIComponent(m[1]), true).catch(() => {});
+  setView('live');
+  await loadLive().catch(() => {});
+  await loadExactRecordingState().catch(() => {});
 
   if (params.get('view') === 'audit') setTimeout(() => openAudit(), 300);
 }
 
+renderLive({state: 'idle', revision: 0, session: null, review: null});
 boot();
-setInterval(() => { if (state.me && !state.poll) loadSessions(true).catch(() => {}); }, 5000);
+setInterval(() => {
+  if (state.me && !state.poll) {
+    if (state.view === 'playbooks') loadPlaybooks().catch(() => {});
+  }
+  if (state.me) loadExactRecordingState().catch(() => {});
+  if (state.me && state.workspaceId && state.view !== 'live' && !liveBusy) loadLive();
+}, 5000);
+setInterval(() => {
+  if (state.view === 'live' && !liveBusy) loadLive();
+}, 1500);
+setInterval(liveUpdateElapsed, 1000);
+setInterval(liveScreenTick, 1600);
 </script>
 </body>
 </html>

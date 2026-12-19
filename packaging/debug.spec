@@ -1,4 +1,4 @@
-﻿# -*- mode: python ; coding: utf-8 -*-
+# -*- mode: python ; coding: utf-8 -*-
 # Сборка десктопного приложения Shadow AI (PyInstaller, onedir).
 #
 #   py -3.11 -m PyInstaller packaging\shadow-ai.spec --noconfirm --clean
@@ -44,6 +44,7 @@ hiddenimports = [
     "pynput", "pynput.keyboard", "pynput.mouse",
     "pyautogui", "pyscreeze", "pymsgbox", "pytweening", "mouseinfo", "pygetwindow", "pyrect",
     "mss", "tqdm", "yaml", "click", "rich", "requests", "pyperclip", "openai",
+    "uiautomation", "comtypes", "comtypes.client", "comtypes.automation", "comtypes.gen",
     # наши модули: в бандле импорт с диска недоступен, поэтому кладём в PYZ
     "paths", "config", "db", "auth", "mailer", "playbooks", "jobqueue", "runs",
     "schedules", "server",

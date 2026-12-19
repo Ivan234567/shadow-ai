@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shadow-ai"
+dynamic = ["version"]
+description = "Desktop automation by demonstration for Windows"
+requires-python = ">=3.11"
+dependencies = ["mss>=10.0", "Pillow>=10.0", "requests>=2.31"]
+
+[tool.setuptools.dynamic]
+version = {attr = "shadow_ai.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["shadow_ai*"]

@@ -1,4 +1,4 @@
-﻿# -*- mode: python ; coding: utf-8 -*-
+# -*- mode: python ; coding: utf-8 -*-
 # Сборка десктопного приложения Shadow AI (PyInstaller, onedir).
 #
 #   py -3.11 -m PyInstaller packaging\shadow-ai.spec --noconfirm --clean
@@ -44,6 +44,7 @@ hiddenimports = [
     "pynput", "pynput.keyboard", "pynput.mouse",
     "pyautogui", "pyscreeze", "pymsgbox", "pytweening", "mouseinfo", "pygetwindow", "pyrect",
     "mss", "tqdm", "yaml", "click", "rich", "requests", "pyperclip", "openai",
+    "uiautomation", "comtypes", "comtypes.client", "comtypes.automation", "comtypes.gen",
     # наши модули: в бандле импорт с диска недоступен, поэтому кладём в PYZ
     "paths", "config", "db", "auth", "mailer", "playbooks", "jobqueue", "runs",
     "schedules", "server",
@@ -54,6 +55,7 @@ from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports += collect_submodules("src")
 hiddenimports += collect_submodules("runners")
+hiddenimports += collect_submodules("shadow_ai")
 
 # psycopg — компилируемый, нужен полноценный сбор данных/бинарников.
 pkg_datas, pkg_binaries, pkg_hidden = collect_all("psycopg")
@@ -67,7 +69,7 @@ hiddenimports += [h for h in pkg_hidden if h not in hiddenimports]
 
 a = Analysis(
     [os.path.join(ROOT, "desktop.py")],
-    pathex=[ROOT, os.path.join(ROOT, "web"), os.path.join(ROOT, "vendor", "record-and-run")],
+    pathex=[ROOT, os.path.join(ROOT, "web"), os.path.join(ROOT, "src"), os.path.join(ROOT, "vendor", "record-and-run")],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
